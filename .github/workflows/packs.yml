@@ -1,0 +1,100 @@
+name: Build California packs (routes, places, addresses)
+
+# Run by hand (Actions -> this workflow -> Run workflow). Builds from the current Geofabrik California extract and
+# publishes the packs to the "packs-california" release, which the in-app downloader reads.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+
+      - name: Download GraphHopper (pinned, sha256 checked) and the Geofabrik California extract (md5 checked)
+        run: |
+          python - <<'PY'
+          import json
+          r = next(x for x in json.load(open("runtimes.json"))["runtimes"] if x["id"] == "graphhopper")
+          open("gh.sha256", "w").write(f"{r['sha256']}  graphhopper-web.jar\n"); open("gh.url", "w").write(r["url"])
+          PY
+          curl -fsSL -o graphhopper-web.jar "$(cat gh.url)" && sha256sum -c gh.sha256
+          U=$(curl -fsSI https://download.geofabrik.de/north-america/us/california/california-latest.osm.pbf | grep -i "^location:" | awk '{print $2}' | tr -d "\r" | sed "s#^http://#https://#")
+          echo "dated extract: $U"; curl -fsSL -o california-latest.osm.pbf "$U"
+          curl -fsSL -o california-latest.osm.pbf.md5 https://download.geofabrik.de/north-america/us/california/california-latest.osm.pbf.md5
+          md5sum -c california-latest.osm.pbf.md5
+          osmium fileinfo -e california-latest.osm.pbf | grep -E "timestamp|Number of" | head -8 | tee osm-info.txt
+          ls -la california-latest.osm.pbf
+
+      - name: Routing graph (GraphHopper import, car/foot/bike with CH)
+        run: |
+          mkdir -p work
+          python tools/build_routes.py california-latest.osm.pbf work/graph-california --java java --jar graphhopper-web.jar --heap 12g --logs work
+          du -sh work/graph-california
+
+      - name: Check the graph answers a route (Salinas -> Monterey)
+        run: |
+          sed -e "s#@PBF@##" -e "s#@GRAPH@#$PWD/work/graph-california#" -e "s#@PORT@#8989#" -e "s#@ADMINPORT@#8990#" -e "s#@LOGS@#$PWD/work#" runtime-config/graphhopper.yml > work/serve.yml
+          java -Xmx2g -jar graphhopper-web.jar server work/serve.yml > work/serve.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:8989/health && break; sleep 2; done
+          curl -fs "http://127.0.0.1:8989/route?point=36.6777,-121.6555&point=36.6002,-121.8947&profile=car&calc_points=false" | python -c "import json,sys; p=json.load(sys.stdin)['paths'][0]; print('car', round(p['distance']/1609.34,1), 'mi'); assert p['distance'] > 10000"
+          kill %1 || true
+
+      - name: Place-search index (Lantern build_places.py)
+        run: LANTERN_PBF=$PWD/california-latest.osm.pbf LANTERN_PLACES_DB=$PWD/work/places.db python upstream/routing/build_places.py
+
+      - name: Address index (Lantern build_address_index.py, OpenStreetMap addresses)
+        run: |
+          mkdir -p work/addr
+          ADDR_WORK=$PWD/work/addr LANTERN_ASK_DIR=$PWD/upstream/ask python upstream/routing/build_address_index.py california-latest.osm.pbf work/addresses.db
+          rm -rf work/addr; ls -la work/addresses.db
+
+      - name: Notices
+        run: |
+          D=$(grep -m1 -i timestamp osm-info.txt || true)
+          cat > work/NOTICE.txt <<TXT
+          Lantern Portable data pack, built $(date -u +%Y-%m-%d) by the packs workflow of
+          https://github.com/rhammersmith/lantern-portable from the Geofabrik California extract
+          (https://download.geofabrik.de/north-america/us/california.html). ${D}
+
+          Contains information from OpenStreetMap, which is made available here under the Open Database License (ODbL) 1.0:
+          https://opendatacommons.org/licenses/odbl/1-0/   (c) OpenStreetMap contributors - https://www.openstreetmap.org/copyright
+          These files are derived databases of OpenStreetMap and are offered under the ODbL 1.0. The scripts that produce them
+          (tools/build_routes.py, upstream/routing/build_places.py, upstream/routing/build_address_index.py) are in the repository above.
+          Routing graph format: GraphHopper 11.1 (Apache-2.0).
+          TXT
+          cat work/NOTICE.txt
+
+      - name: Package
+        run: |
+          python tools/make_pack.py --id routes-california --title "Routes pack: California" --tag packs-california --add work/graph-california --add work/places.db --notice work/NOTICE.txt --out packs
+          python tools/make_pack.py --id addresses-california --title "Address pack: California" --tag packs-california --add work/addresses.db --notice work/NOTICE.txt --out packs
+          ls -la packs
+
+      - name: Publish to the packs-california release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view packs-california >/dev/null 2>&1 || gh release create packs-california --title "Data packs: California" --notes "Routing graph, place search and address search for Lantern Portable, built from OpenStreetMap (ODbL 1.0, (c) OpenStreetMap contributors). Download them from the app (Downloads -> Add-ons). See docs/PACKS.md." --latest=false
+          gh release upload packs-california packs/* --clobber
