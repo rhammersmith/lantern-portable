@@ -63,7 +63,7 @@ def ensure_dirs():
 def settings():
     s = dict(DEFAULTS)
     try:
-        with open(SETTINGS, encoding="utf-8") as f:
+        with open(SETTINGS, encoding="utf-8-sig") as f:   # -sig: Windows PowerShell 5.1 writes a BOM
             s.update(json.load(f))
     except (OSError, ValueError):
         pass
@@ -73,7 +73,7 @@ def settings():
 def save_settings(changes):
     cur = {}
     try:
-        with open(SETTINGS, encoding="utf-8") as f:
+        with open(SETTINGS, encoding="utf-8-sig") as f:
             cur = json.load(f)
     except (OSError, ValueError):
         pass

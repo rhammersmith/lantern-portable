@@ -1,6 +1,6 @@
 """data/library.xml for kiwix-serve, rebuilt from whatever .zim files are in data/zims (the drive letter can change
 between computers, so it is regenerated at every start and after every download)."""
-import glob, logging, os, subprocess, threading
+import glob, logging, os, subprocess, threading, time
 
 from . import paths, winsys
 
@@ -37,7 +37,12 @@ def rebuild():
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(EMPTY)
             n = 0
-        os.replace(tmp, paths.LIBRARY_XML)
+        for i in range(20):
+            try:
+                os.replace(tmp, paths.LIBRARY_XML); break
+            except PermissionError:      # Windows: kiwix-serve is reading it right now
+                if i == 19: raise
+                time.sleep(0.25)
         log.info("library.xml: %d book(s)", n)
         return n
 

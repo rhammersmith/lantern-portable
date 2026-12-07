@@ -185,7 +185,20 @@ class Gateway:
         @api.delete("/api/dl/zim/{fname}")
         def del_zim(fname: str):
             def go():
-                downloader.delete_zim(fname); gw.mgr.library_changed(); return {"ok": True}
+                if not os.path.exists(os.path.join(paths.ZIMS, os.path.basename(fname))):
+                    raise ValueError("Not installed.")
+                gw.mgr.kiwix.stop()          # Windows keeps open files locked
+                try:
+                    for i in range(20):
+                        try:
+                            downloader.delete_zim(fname); break
+                        except PermissionError:
+                            if i == 19: raise ValueError("That file is in use. Try again in a moment.")
+                            time.sleep(0.25)
+                finally:
+                    gw.mgr.kiwix.state = "off"
+                    gw.mgr.library_changed()
+                return {"ok": True}
             return ok(go)
 
         @api.delete("/api/dl/addon/{aid}")
