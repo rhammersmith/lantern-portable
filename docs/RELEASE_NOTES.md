@@ -1,6 +1,6 @@
 Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, Preparedness Coach and router that run from a thumb drive. Nothing is installed on the PC.
 
-**New in v0.2.0: optional Grok online mode**
+**New in v0.2.1: optional Grok online mode** (the v0.2.0 tag build stopped on a flaky download-pause test, so v0.2.1 is the first release with these changes)
 - Open **Settings** on the home page and paste a Grok API key from [console.x.ai](https://console.x.ai/). Whenever the PC is online, Ask and Translate let Grok (default model `grok-4.7`) write the answer from the same library excerpts, with the same `[1]` citations. Photos and voice memos always stay offline.
 - Before each answer, Lantern tries a 3-second connection to the xAI API. With no internet, no first output within 45 s, or any error, it falls back to the offline Gemma model automatically. With a key, Ask works even if the AI add-on isn't installed.
 - Each answer is labeled **Answered by Grok (online)** or **Answered by Gemma (offline)**. **Auto / Offline only** can be set in Settings and on the Ask page.
