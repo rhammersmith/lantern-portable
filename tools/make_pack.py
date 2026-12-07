@@ -26,6 +26,8 @@ with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=6, allowZip
             for root, _, files in os.walk(item):
                 for f in sorted(files):
                     p = os.path.join(root, f)
+                    if ".box-store-snap" in f or not os.path.exists(p):   # skip transient files from backup/snapshot tools
+                        continue
                     z.write(p, os.path.relpath(p, base).replace(os.sep, "/"))
         else:
             z.write(item, os.path.basename(item))
