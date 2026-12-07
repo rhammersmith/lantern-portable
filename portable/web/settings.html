@@ -37,7 +37,6 @@ const $ = id => document.getElementById(id);
 function show(s) {
   $('state').textContent = s.configured ? '✅ A Grok API key is saved.' + (s.mode === 'offline' ? ' Online mode is turned off (Offline only).' : ' Online mode is on (Auto).') : 'No key saved: Lantern answers with the offline AI only.';
   $('mode').value = s.mode; $('model').value = s.model || ''; $('defmodel').textContent = 'Default: ' + s.default_model;
-  $('sfile').textContent = s.settings_file || 'data\\settings.json';
   $('key').placeholder = s.configured ? '•••••••• (saved; type a new key to replace it)' : 'xai-…';
 }
 async function call(path, body) {

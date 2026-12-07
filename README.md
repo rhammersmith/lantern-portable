@@ -6,12 +6,30 @@ site with:
 
 - **Library**: offline books (Wikipedia, medical guides, repair manuals and more) from the [Kiwix](https://kiwix.org) catalog, served by `kiwix-serve`.
 - **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover the AI model, the routes pack and the address pack.
-- **Ask and Translate**: Lantern's library-grounded assistant and translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on.
+- **Ask and Translate**: Lantern's library-grounded assistant and translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on. **Optional online mode:** add a Grok API key in **Settings**, and Grok writes the answers from the same library sources whenever the PC is online. It falls back to the offline model automatically (see [Online mode (Grok)](#online-mode-grok)).
 - **Routes**: driving, walking and bike directions anywhere in California with [GraphHopper](https://github.com/graphhopper/graphhopper), plus place search and street-address search. These are optional packs.
 - **Preparedness Coach**: a household inventory and prioritized gap lists for outages and disasters, using lists from Ready.gov, CDC and NOAA.
 - **Places**: where to find medicine, water, fuel and tools around the Monterey Bay area, using OpenStreetMap data. **Guides** and **California guides** come from Lantern too.
 
 No installer and no admin rights are needed. Lantern only listens on this computer (`127.0.0.1`) and writes only inside its own folder.
+
+<p align="center">
+  <img src="assets/screenshots/portable-home.png" alt="Lantern Portable home page" width="49%">
+  <img src="assets/screenshots/portable-downloads.png" alt="Built-in ZIM downloader" width="49%">
+</p>
+<p align="center">
+  <img src="assets/screenshots/ask-grok-phone.png" alt="Ask: a cited answer labeled with the engine that wrote it" width="24%">
+  <img src="assets/screenshots/coach-gaps-phone.png" alt="Preparedness Coach gap list for a sample household" width="24%">
+  <img src="assets/screenshots/portable-settings.png" alt="Settings: optional Grok online mode" width="49%">
+</p>
+<p align="center"><sub>Real pages. The home page, Downloads, Settings and Coach (with a sample household) are from the portable app. The Ask page shown is the same app running on Lantern, answered by Grok in online mode.</sub></p>
+
+## Built with Grok
+
+- **Built with Grok Build and Grok Bot**, like [Lantern](https://github.com/rhammersmith/Lantern), whose development with Grok
+  started on 26 November 2026. The portable edition was built and tested on 6 December 2026: the launcher, downloader, Windows CI and this README.
+- **The Grok API powers the optional online mode** for Ask and Translate (and Lantern's admin bot on the Pi).
+- **Gemma runs everything offline.** Gemma 4 E4B on llama.cpp answers on the PC, and it is the automatic fallback whenever no key is set or the internet is down.
 
 ## Requirements
 
@@ -93,7 +111,20 @@ Everything uses paths relative to `Lantern.exe`. `TEMP` and `TMP` point to `data
  "routes_heap": "1g", "free_space_guard_gb": 3}
 ```
 
+Online mode adds `grok_api_key`, `online_mode` (`auto` or `offline`) and `grok_model` (default `grok-4.7`). These are set on the **Settings** page (see below).
+
 `ai_backend` can be `auto`, `cpu` or `vulkan`. If the MTP draft model (used to speed up answers) fails, Lantern restarts the AI without it.
+
+### Online mode (Grok)
+
+Lantern Portable works fully offline. If you want, open **Settings** (on the home page) and paste a Grok API key from
+[console.x.ai](https://console.x.ai/). Then, whenever the PC is online, Ask and Translate let Grok write the answer:
+
+- Lantern still searches the library on the drive first and sends Grok the same numbered excerpts, so answers keep their sources and citations. Photos and voice memos always use the offline model.
+- Before each answer it tries a 3-second connection to the xAI API. With no internet, no first output within 45 s, or any error, the offline model answers instead. If the AI add-on isn't installed, Ask still works online.
+- Each answer is labeled **Answered by Grok (online)** or **Answered by Gemma (offline)**. **Answers: Auto / Offline only** can be set in Settings for the whole drive, and on the Ask page for this browser.
+- **Privacy:** online mode sends your question and the matching library excerpts to xAI.
+- **Where the key is stored:** in plain text in `data\settings.json` on the drive (`grok_api_key`). It is never in the release zip, and the app never shows it again after you save it. Anyone with the drive can read it, so use a key with a spending limit and click **Remove key** before lending the drive.
 
 ## Routes and addresses
 
