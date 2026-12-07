@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About · Lantern</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/portable.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32 16x16">
+</head>
+<body>
+<header class="top"><a class="home" href="/"><img class="logo" src="/lantern-icon.png" alt="" width="28" height="28">Lantern</a><span class="where">Portable · runs from this drive</span></header>
+<main class="wrap">
+  <h1>ℹ️ About Lantern Portable</h1>
+  <p>Lantern Portable is the Windows thumb-drive edition of <a href="https://github.com/rhammersmith/Lantern" target="_blank" rel="noopener">Lantern</a>, an offline emergency knowledge box. It runs from this drive without installing anything and only listens on this computer (127.0.0.1). Source: <a href="https://github.com/rhammersmith/lantern-portable" target="_blank" rel="noopener">github.com/rhammersmith/lantern-portable</a> (MIT License).</p>
+  <p><b>Not medical advice.</b> Answers and guides can be wrong or out of date. In an emergency call 911 if you can, and check important information in the original sources.</p>
+  <h2>Programs included</h2>
+  <table class="lic">
+    <tr><th>Program</th><th>Used for</th><th>License</th></tr>
+    <tr><td><a href="https://github.com/kiwix/kiwix-tools" target="_blank" rel="noopener">kiwix-tools</a> (kiwix-serve, kiwix-manage)</td><td>Library</td><td>GPL-3.0</td></tr>
+    <tr><td><a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp</a> (llama-server, CPU and Vulkan builds)</td><td>Ask, Translate</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/graphhopper/graphhopper" target="_blank" rel="noopener">GraphHopper</a> 11.1</td><td>Routes</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://adoptium.net/" target="_blank" rel="noopener">Eclipse Temurin</a> 21 JRE</td><td>Runs GraphHopper</td><td>GPL-2.0 with Classpath Exception</td></tr>
+    <tr><td>Python, FastAPI, Starlette, Uvicorn, HTTPX, lxml, Pillow, pillow-heif, pystray, PyInstaller bootloader</td><td>Lantern.exe and the web app</td><td>PSF, MIT, BSD, HPND, LGPL-3.0 (pystray), GPL-2.0 with bootloader exception</td></tr>
+    <tr><td><a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre GL JS</a></td><td>Route map</td><td>BSD-3-Clause</td></tr>
+  </table>
+  <p class="small muted">Full texts and source links: <code>app\licenses\THIRD_PARTY_NOTICES.md</code> on this drive.</p>
+  <h2>Content and data</h2>
+  <table class="lic">
+    <tr><th>What</th><th>Source</th><th>License</th></tr>
+    <tr><td>Library books (ZIM files)</td><td>Downloaded by you from the <a href="https://library.kiwix.org" target="_blank" rel="noopener">Kiwix catalog</a></td><td>Each book keeps its own license (shown in the library)</td></tr>
+    <tr><td>AI model (add-on)</td><td>Gemma 4 E4B by Google DeepMind, GGUF by <a href="https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF" target="_blank" rel="noopener">Unsloth</a></td><td>Apache-2.0</td></tr>
+    <tr><td>Routes, place search, Places page, address pack</td><td>OpenStreetMap via <a href="https://download.geofabrik.de/" target="_blank" rel="noopener">Geofabrik</a></td><td>© OpenStreetMap contributors, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></td></tr>
+    <tr><td>Map tiles (optional ZIM)</td><td>Kiwix maps ZIM (OpenMapTiles / OpenStreetMap)</td><td>© OpenMapTiles © OpenStreetMap contributors</td></tr>
+    <tr><td>Preparedness Coach lists</td><td>Ready.gov (FEMA), CDC, NOAA; each item links its source</td><td>US Government works, public domain</td></tr>
+    <tr><td>Quick-reference cards in Ask</td><td>NIH/NIAID, USDA FSIS FoodKeeper, CDC/EPA</td><td>US Government works, public domain</td></tr>
+    <tr><td>Guides and California guides</td><td>Lantern project, citing FEMA, Cal OES, UC ANR and others</td><td>See each page</td></tr>
+  </table>
+</main>
+</body>
+</html>

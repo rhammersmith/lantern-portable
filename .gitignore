@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+.runtime-cache/
+# a local test drive folder
+runtime/
+data/
+logs/
+*.zim
+*.gguf
+*.pbf
+*.db
+*.zip

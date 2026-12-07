@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloads · Lantern</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/portable.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32 16x16">
+</head>
+<body>
+<header class="top"><a class="home" href="/"><img class="logo" src="/lantern-icon.png" alt="" width="28" height="28">Lantern</a><span class="where">Portable · runs from this drive</span></header>
+<main class="wrap">
+  <h1>⬇️ Downloads</h1>
+  <p class="lead">Needs an internet connection. Files go to this drive's <code>data</code> folder. Big downloads can be paused, and resume where they stopped, even after a restart. Each file's size and checksum is checked before it is used.</p>
+  <div class="card" id="space">Checking free space…</div>
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="rec">Recommended</button><button data-tab="cat">Browse catalog</button>
+    <button data-tab="addons">Add-ons</button><button data-tab="inst">On this drive</button><button data-tab="jobs">Downloads <span id="njobs"></span></button>
+  </div>
+
+  <section id="tab-rec">
+    <p class="small muted">A starter set for emergencies, the same kind of books Lantern carries. Sizes are from the live Kiwix catalog.</p>
+    <ul class="dl-list" id="rec-list"><li class="muted">Loading…</li></ul>
+  </section>
+
+  <section id="tab-cat" class="hidden">
+    <div class="dl-bar">
+      <input type="search" id="q" placeholder="Search the Kiwix catalog (e.g. medicine, water, wikipedia)">
+      <select id="lang"><option value="">Any language</option></select>
+      <select id="category"><option value="">Any category</option></select>
+      <button class="btn2 primary" id="go">Search</button>
+    </div>
+    <p class="small muted" id="cat-total"></p>
+    <ul class="dl-list" id="cat-list"></ul>
+    <p><button class="btn2 hidden" id="more">More results</button></p>
+  </section>
+
+  <section id="tab-addons" class="hidden">
+    <ul class="dl-list" id="addon-list"><li class="muted">Loading…</li></ul>
+  </section>
+
+  <section id="tab-inst" class="hidden">
+    <p class="small muted">Copied ZIM files into <code>data\zims</code> yourself? <button class="btn2" id="rescan">Rescan</button></p>
+    <ul class="dl-list" id="inst-list"></ul>
+  </section>
+
+  <section id="tab-jobs" class="hidden">
+    <ul class="dl-list" id="job-list"><li class="muted">Nothing downloading.</li></ul>
+  </section>
+</main>
+<footer>Book catalog: <a href="https://library.kiwix.org" target="_blank" rel="noopener">library.kiwix.org</a> (Kiwix / openZIM). Each book keeps its own license, shown on its page in the library.</footer>
+<script src="/downloads.js"></script>
+</body>
+</html>

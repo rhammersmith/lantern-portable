@@ -1,0 +1,43 @@
+# GraphHopper 11.1 configuration for Lantern Portable, the same routing setup as Lantern (car, foot and bike with
+# contraction hierarchies). Placeholders (@...@) are filled in by the launcher (serve) or tools/build-routes.cmd (import).
+graphhopper:
+  datareader.file: "@PBF@"
+  graph.location: "@GRAPH@"
+  profiles:
+    - name: car
+      custom_model_files: [car.json]
+    - name: foot
+      custom_model_files: [foot.json]
+    - name: bike
+      custom_model_files: [bike.json]
+  profiles_ch:
+    - profile: car
+    - profile: foot
+    - profile: bike
+  profiles_lm: []
+  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, foot_road_access, hike_rating, mtb_rating, bike_access, bike_priority, bike_average_speed, bike_road_access, roundabout, country, road_class
+  prepare.min_network_size: 200
+  prepare.subnetworks.threads: 1
+  prepare.ch.threads: 2
+  routing.snap_preventions_default: tunnel, bridge, ferry
+  routing.non_ch.max_waypoint_distance: 1000000
+  graph.dataaccess.default_type: MMAP
+  import.osm.ignored_highways: ""
+server:
+  application_connectors:
+    - type: http
+      port: @PORT@
+      bind_host: 127.0.0.1
+      max_request_header_size: 50k
+  request_log:
+    appenders: []
+  admin_connectors:
+    - type: http
+      port: @ADMINPORT@
+      bind_host: 127.0.0.1
+logging:
+  appenders:
+    - type: file
+      current_log_filename: "@LOGS@/graphhopper.log"
+      archive: false
+      log_format: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{30} - %msg%n"

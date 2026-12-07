@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status · Lantern</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/portable.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32 16x16">
+</head>
+<body>
+<header class="top"><a class="home" href="/"><img class="logo" src="/lantern-icon.png" alt="" width="28" height="28">Lantern</a><span class="where">Portable · runs from this drive</span></header>
+<main class="wrap">
+  <h1>🛠️ Status</h1>
+  <ul class="dl-list" id="svc"><li class="muted">Loading…</li></ul>
+  <div class="card" id="sys"></div>
+  <p class="small muted">Logs are in the <code>logs</code> folder next to Lantern.exe. To stop Lantern, use <b>Quit Lantern</b> on its tray icon (bottom-right of the taskbar).</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gb = n => (n / 1e9).toFixed(1) + ' GB';
+const NAMES = { running: '✅ Running', starting: '⏳ Starting', not_installed: '➖ Not installed', failed: '❌ Failed', off: '➖ Off', stopped: '➖ Stopped' };
+async function refresh() {
+  const s = await (await fetch('/api/portable/status')).json();
+  $('svc').innerHTML = s.services.map(x => `<li><div class="meta"><b>${esc(x.title)}</b><span class="small">${NAMES[x.state] || esc(x.state)}${x.backend ? ' · ' + esc(x.backend.toUpperCase()) + ' build' : ''}${x.port ? ' · port ' + x.port : ''}</span>
+    ${x.detail ? `<div class="small muted">${esc(x.detail)}</div>` : ''}</div>${x.state === 'not_installed' ? '' : `<button class="btn2" data-r="${x.name}">Restart</button>`}</li>`).join('');
+  $('svc').querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; await fetch(`/api/portable/service/${b.dataset.r}/restart`, { method: 'POST' }); refresh(); });
+  const ram = s.ram / 1024 ** 3;
+  $('sys').innerHTML = `Lantern Portable ${esc(s.version)} (Lantern ${esc(s.upstream)}) · ${s.books} book(s) · ${gb(s.disk.free)} free of ${gb(s.disk.total)} (${esc(s.disk.fs || '?')}) · RAM ${ram.toFixed(0)} GB`
+    + (ram && ram < 7.5 ? ' · <b class="err">Under 8 GB of RAM: the AI may not run well.</b>' : ram && ram < 15 ? ' · 16 GB is recommended for the AI.' : '')
+    + ` · Map tiles: ${s.map_zim ? esc(s.map_zim) : 'none (Routes shows a plain background)'} · Place search: ${s.places_ready ? 'ready' : 'needs the routes pack'} · Addresses: ${s.addresses_ready ? 'ready' : 'not installed'}`;
+}
+refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>

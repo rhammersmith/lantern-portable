@@ -1,0 +1,80 @@
+{
+  "addons": [
+    {
+      "id": "ai-gemma4-e4b",
+      "kind": "ai",
+      "install": "ai",
+      "title": "AI model: Gemma 4 E4B (Ask, Translate, photos)",
+      "summary": "The same model Lantern uses: Gemma 4 E4B instruction-tuned, QAT 4-bit (Unsloth UD-Q4_K_XL), its vision/audio projector and the MTP draft model for faster answers. Needs 8 GB RAM; 16 GB recommended.",
+      "size_hint": 5265746464,
+      "license": "Apache-2.0 (Gemma 4)",
+      "license_url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF",
+      "source": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF",
+      "attribution": "Gemma 4 by Google DeepMind; GGUF conversion by Unsloth.",
+      "installed_if": ["models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"],
+      "remove": ["models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf", "models/gemma-4-E4B-it-qat-mmproj-F16.gguf", "models/mtp-gemma-4-E4B-it.gguf"],
+      "files": [
+        {"url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+         "dest": "models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf", "size": 4215695776,
+         "sha256": "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3"},
+        {"url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/mmproj-F16.gguf",
+         "dest": "models/gemma-4-E4B-it-qat-mmproj-F16.gguf", "size": 990372672,
+         "sha256": "6a255159ee4b01b304f633a57f017dd7d5a69d30fff52abb2614bf0813cef034"},
+        {"url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/mtp-gemma-4-E4B-it.gguf",
+         "dest": "models/mtp-gemma-4-E4B-it.gguf", "size": 59678016,
+         "sha256": "423074e537504b4f9ec5eafed5c639fac82c96631626efccacdd3c4039b20605"}
+      ]
+    },
+    {
+      "id": "routes-california",
+      "kind": "pack",
+      "install": "routes",
+      "title": "Routes pack: California (driving, walking, bike) + place search",
+      "summary": "A prebuilt GraphHopper 11.1 routing graph for California and an offline place-search index (hospitals, pharmacies, fuel, shelters, towns and more), both built from the Geofabrik OpenStreetMap extract by this project's packs workflow.",
+      "size_hint": 1500000000,
+      "license": "ODbL 1.0 (OpenStreetMap data)",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "source": "https://download.geofabrik.de/north-america/us/california.html",
+      "attribution": "© OpenStreetMap contributors. Routing by GraphHopper (Apache-2.0).",
+      "manifest": "https://github.com/rhammersmith/lantern-portable/releases/download/packs-california/routes-california.json",
+      "installed_if": ["maps/graph-california/properties"],
+      "remove": ["maps/graph-california", "maps/places.db"]
+    },
+    {
+      "id": "addresses-california",
+      "kind": "pack",
+      "install": "none",
+      "title": "Address pack: California street addresses",
+      "summary": "Street-address search for the Routes page (type '200 Main St, Town'). Built from OpenStreetMap address tags by this project's packs workflow. Government address sources can be added with the build script (docs/PACKS.md).",
+      "size_hint": 150000000,
+      "license": "ODbL 1.0 (OpenStreetMap data)",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "source": "https://download.geofabrik.de/north-america/us/california.html",
+      "attribution": "© OpenStreetMap contributors.",
+      "manifest": "https://github.com/rhammersmith/lantern-portable/releases/download/packs-california/addresses-california.json",
+      "installed_if": ["maps/addresses.db"],
+      "remove": ["maps/addresses.db"]
+    }
+  ],
+  "recommended_zims": [
+    {"name": "zimgit-post-disaster_en", "why": "Post-disaster survival library"},
+    {"name": "zimgit-medicine_en", "why": "Medical library (Where There Is No Doctor and more)"},
+    {"name": "zimgit-water_en", "why": "Water treatment library"},
+    {"name": "zimgit-food-preparation_en", "why": "Food preparation library"},
+    {"name": "zimgit-knots_en", "why": "Knots"},
+    {"name": "usda-2015_en", "why": "USDA home canning guides"},
+    {"name": "ready.gov_en_all", "why": "Ready.gov (FEMA) preparedness"},
+    {"name": "wwwnc.cdc.gov_en_all", "why": "CDC travel health"},
+    {"name": "wikipedia_en_medicine", "why": "Wikipedia medicine articles"},
+    {"name": "mdwiki_en_all", "why": "WikiProjectMed medical encyclopedia"},
+    {"name": "irp.fas.org_en_military-medicine", "why": "Military medicine manuals"},
+    {"name": "armypubs_en_all", "why": "US Army publications (field manuals)"},
+    {"name": "quickguidesformedicine_en_all", "why": "Quick medical guides"},
+    {"name": "ifixit_en_all", "why": "iFixit repair guides"},
+    {"name": "appropedia_en_all", "why": "Appropriate technology"},
+    {"name": "energypedia_en_all", "why": "Off-grid energy"},
+    {"name": "wikivoyage_en_all", "why": "Wikivoyage travel guide"},
+    {"name": "maps_en_united-states-of-america", "why": "Map tiles for the Routes page (large)"},
+    {"name": "wikipedia_en_all", "why": "All of English Wikipedia (very large; pick the nopic or mini flavour to save space)"}
+  ]
+}

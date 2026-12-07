@@ -1,0 +1,126 @@
+# Lantern Portable
+
+Lantern Portable is the Windows thumb-drive edition of [Lantern](https://github.com/rhammersmith/Lantern), an offline
+knowledge box for emergencies. Unzip it onto a USB drive, double-click **Lantern.exe**, and your browser opens a local
+site with:
+
+- **Library**: offline books (Wikipedia, medical guides, repair manuals and more) from the [Kiwix](https://kiwix.org) catalog, served by `kiwix-serve`.
+- **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover the AI model, the routes pack and the address pack.
+- **Ask and Translate**: Lantern's library-grounded assistant and translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on.
+- **Routes**: driving, walking and bike directions anywhere in California with [GraphHopper](https://github.com/graphhopper/graphhopper), plus place search and street-address search. These are optional packs.
+- **Preparedness Coach**: a household inventory and prioritized gap lists for outages and disasters, using lists from Ready.gov, CDC and NOAA.
+- **Places**: where to find medicine, water, fuel and tools around the Monterey Bay area, using OpenStreetMap data. **Guides** and **California guides** come from Lantern too.
+
+No installer and no admin rights are needed. Lantern only listens on this computer (`127.0.0.1`) and writes only inside its own folder.
+
+## Requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| Windows | 10 or 11, 64-bit (x64) | |
+| RAM | 4 GB (library, routes, Coach) | **8 GB minimum for the AI; 16 GB recommended** |
+| Drive | 1 GB for the app; add space for books and add-ons | 64 GB or more, USB 3 |
+| Internet | Only for downloading books and add-ons | |
+
+The AI uses the CPU by default. If the PC has a Vulkan-capable GPU driver, Lantern tries the Vulkan build first and falls back to the CPU build if that fails.
+
+## Format the drive as exFAT
+
+Use **exFAT**, not FAT32. FAT32 can't hold files over 4 GB, and the AI model (4.2 GB) and many books (Wikipedia is about 100 GB) are bigger than that. To format in Windows, right-click the drive in File Explorer, choose **Format…**, set **File system** to exFAT, and click Start. Formatting erases the drive. NTFS also works on Windows. exFAT also works on macOS and Linux if you want to copy files from another computer. The downloader refuses files over 4 GB on a FAT32 drive and explains why.
+
+## First run
+
+1. Download `Lantern-Portable-<version>-win64.zip` from [Releases](https://github.com/rhammersmith/lantern-portable/releases), or the latest build artifact from [Actions](https://github.com/rhammersmith/lantern-portable/actions).
+2. Unzip it to the drive. You get a `Lantern` folder.
+3. Open the folder and double-click **Lantern.exe**. The first time, Windows SmartScreen may say *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
+4. Your browser opens `http://127.0.0.1:8470/`, or another free port if 8470 is taken. A Lantern icon also appears in the tray at the bottom right, with Open, Downloads, Status, service status, Open data folder, Open logs folder and **Quit Lantern**.
+5. Open **Downloads**:
+   - **Recommended** has a starter set of emergency books, the same kind Lantern carries.
+   - **Browse catalog** searches the whole Kiwix catalog, which has about 3,000 books.
+   - **Add-ons** has the AI model (about 5.3 GB), the California routes pack and the address pack.
+6. Quit from the tray icon. Lantern stops all its helper programs. Windows also stops them if Lantern.exe itself is killed, because they run in a job object.
+
+Running Lantern.exe a second time just opens the browser to the copy that's already running. Only one copy runs per folder.
+
+### Downloader details
+
+- Books come from the Kiwix OPDS catalog (`library.kiwix.org/catalog/v2`). Each book's Metalink file gives its exact size and **SHA-256**. The download goes through `download.kiwix.org`, which picks a mirror.
+- Downloads resume with HTTP range requests after a pause, a dropped connection or a restart. The partial file is re-hashed first, so the final checksum still covers the whole file.
+- A file is only moved into place after its size and checksum match. A mismatch deletes the partial file and reports an error.
+- Lantern always keeps **3 GB free**: a download that would go below that is refused. You can change this with `free_space_guard_gb` in `data\settings.json`.
+- When a download finishes, the book is added to the library right away, and Ask can search it.
+- ZIM files you copy into `data\zims` yourself show up after **Downloads → On this drive → Rescan** or the next start.
+
+## Drive layout
+
+```
+Lantern\
+  Lantern.exe            tray launcher (PyInstaller, windowed)
+  build-routes.cmd       optional: build a routing graph from any .osm.pbf with the bundled Java
+  README.txt
+  app\                   Python runtime + Lantern's web app (upstream\), portable pages, licenses\
+  runtime\
+    kiwix\               kiwix-serve, kiwix-manage 3.8.1
+    llama\cpu\           llama-server b13039 (CPU)
+    llama\vulkan\        llama-server b13039 (Vulkan)
+    jre\                 Eclipse Temurin 21 JRE
+    graphhopper\         graphhopper-web 11.1 jar
+    VERSIONS.json
+  data\                  everything you add (created on first run)
+    zims\                books (.zim)
+    models\              AI model files (.gguf)
+    maps\                graph-california\, places.db, addresses.db
+    prep\prep.db         Preparedness Coach household + inventory (+ backups\)
+    index\pdf.db         PDF search index (empty unless you add one)
+    library.xml          generated at every start (drive letters change between PCs)
+    settings.json        optional overrides (see below)
+    downloads\           partial downloads
+    tmp\                 temp files for Lantern and its helpers
+  logs\                  lantern.log, library.log, ai.log, routes.log, graphhopper.log
+```
+
+Everything uses paths relative to `Lantern.exe`. `TEMP` and `TMP` point to `data\tmp`, and Java's temp directory does too.
+
+### settings.json
+
+`data\settings.json` is optional. These are the defaults:
+
+```json
+{"port": 8470, "open_browser": true, "ai_autostart": true, "ai_backend": "auto",
+ "model": "models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf", "mmproj": "models/gemma-4-E4B-it-qat-mmproj-F16.gguf",
+ "draft": "models/mtp-gemma-4-E4B-it.gguf", "ctx": 4096, "threads": 0,
+ "graph": "maps/graph-california", "places_db": "maps/places.db", "addresses_db": "maps/addresses.db",
+ "routes_heap": "1g", "free_space_guard_gb": 3}
+```
+
+`ai_backend` can be `auto`, `cpu` or `vulkan`. If the MTP draft model (used to speed up answers) fails, Lantern restarts the AI without it.
+
+## Routes and addresses
+
+- **Routes pack (recommended)**: a prebuilt GraphHopper 11.1 graph for California, with car, foot and bike profiles plus contraction hierarchies, the same setup as Lantern. It also includes the place-search index. The [packs workflow](.github/workflows/packs.yml) builds it from the Geofabrik California extract and publishes it to the [`packs-california` release](https://github.com/rhammersmith/lantern-portable/releases/tag/packs-california). Install it from Downloads → Add-ons.
+- **Build it yourself**: `build-routes.cmd C:\path\california-latest.osm.pbf` builds `data\maps\graph-california` with the bundled Java. Quit Lantern first. California needs about 6 GB of free RAM and 20 to 60 minutes. For another region, run `build-routes.cmd oregon-latest.osm.pbf oregon 8g`, which also points Lantern at the new graph. Place search for other regions needs the Linux build step (see [docs/PACKS.md](docs/PACKS.md)).
+- **Address pack**: California street addresses from OpenStreetMap, built with Lantern's `build_address_index.py`. Lantern on the Pi also merges government address files (NAD, county open data). Those are left out of the published pack, but [docs/PACKS.md](docs/PACKS.md) explains how to add the clearly free ones.
+- **Map background**: the Routes page draws its map from a Kiwix maps ZIM if one is installed, for example `maps_en_united-states-of-america`, which is about 16.6 GB and is listed under Recommended. Without one, routes still work on a plain background.
+
+## Licenses and attribution
+
+- This project: MIT (see [LICENSE](LICENSE)). It reuses code and pages from [Lantern](https://github.com/rhammersmith/Lantern) (MIT, same author), vendored in `upstream/`.
+- Bundled programs: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the in-app **About & licenses** page. They are kiwix-tools (GPL-3.0), llama.cpp (MIT), GraphHopper (Apache-2.0), Eclipse Temurin (GPL-2.0 with Classpath Exception), Python and its packages, and the Microsoft C++ runtime DLLs.
+- Data: OpenStreetMap data is © OpenStreetMap contributors, available under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The routes, places and address packs are derived databases offered under the ODbL, and their build scripts are in this repository. The Gemma 4 model is Apache-2.0. Each Kiwix book keeps its own license. Preparedness Coach lists and quick-reference cards come from US Government public-domain sources. No ZIMs or models are stored in this repository or the release zip.
+- Content rules from Lantern still apply. Ask won't invent medicine doses, reloading data or mushroom IDs, and medical answers tell you to get professional help.
+
+## Known limits
+
+- **SmartScreen and antivirus**: Lantern.exe is unsigned, and PyInstaller apps are sometimes flagged by antivirus heuristics as false positives. The build is reproducible from this repo's GitHub Actions workflow, and the release lists SHA-256 checksums.
+- **USB 2 drives are slow**: the AI model loads in a minute or more, and first searches in big books are slow. Use USB 3 and a fast drive.
+- **AI speed**: a typical Ask takes about 20 to 90 seconds on a modern laptop CPU. Under 8 GB of RAM the AI may not start or may swap heavily.
+- **One user**: the site is only reachable from the computer it runs on. That's on purpose: there is no hotspot, no login and no remote admin as on the Pi.
+- **Not from Lantern**: the hotspot, firewall, Tailscale, the admin bot, the PDF full-text index of the Pi's collection, California map tiles (PMTiles), and Lantern's media server are not part of this edition.
+- **Places** covers the Monterey Bay area only, like Lantern's.
+
+## Development
+
+- `python scripts/sync_from_lantern.py ../Lantern` refreshes `upstream/` from a Lantern checkout. See [docs/SYNC.md](docs/SYNC.md).
+- To run from source on Windows or Linux: `pip install -r requirements.txt`, put runtimes under `runtime/` (`python tools/fetch_runtimes.py --dest .` on Windows), then run `python launcher/lantern.py`.
+- For a smoke test, run `python tools/smoke_test.py --home <drive folder> [--exe <drive folder>\Lantern.exe] [--expect-ai] [--expect-routes] [--online]`.
+- CI: [build.yml](.github/workflows/build.yml) builds on `windows-latest`. It downloads pinned runtimes and checks their sha256, builds Lantern.exe, zips the drive folder, then unzips it fresh and runs the smoke test with a tiny test ZIM, a tiny GGUF model and an Andorra routing graph built with `build-routes.cmd`. Version tags (`v*`) publish the zip as a release.

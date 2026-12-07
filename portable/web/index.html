@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/portable.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32 16x16">
+</head>
+<body>
+<header class="top"><a class="home" href="/"><img class="logo" src="/lantern-icon.png" alt="" width="28" height="28">Lantern</a><span class="where">Portable · runs from this drive</span></header>
+<main class="wrap">
+  <img class="hero-logo" src="/lantern-logo.webp" alt="Lantern" width="160" height="160">
+  <h1>Knowledge for when the internet is down</h1>
+  <p class="lead">Everything here runs from this drive on this computer. No internet needed once your books and add-ons are downloaded.</p>
+  <div class="banner"><b>Emergency?</b> If phones work, call <b>911</b> first. This library helps when help is far away. It doesn't replace it.</div>
+  <div class="card hidden" id="firstrun"><b>👋 First time?</b> Open <a href="/downloads.html">Downloads</a> to pick books for the library and, if you like, the AI model, the routes pack and the address pack. Downloads keep going if the connection drops and can be resumed.</div>
+  <div class="grid">
+    <a class="tile" href="/ask.html"><div class="ico">💬</div><b>Ask</b><span>Ask a question or send a photo. Answers cite the library. Needs the AI add-on.</span></a>
+    <a class="tile" href="/translate"><div class="ico">🌐</div><b>Translate</b><span>Translate text, a photo or a voice clip, offline. Needs the AI add-on.</span></a>
+    <a class="tile" href="/library/"><div class="ico">📚</div><b>Library</b><span id="books">Medical, survival, repair, Wikipedia and more.</span></a>
+    <a class="tile" href="/routes.html"><div class="ico">🧭</div><b>Routes</b><span>Driving, walking and bike directions in California. Needs the routes pack.</span></a>
+    <a class="tile" href="/supplies/"><div class="ico">📍</div><b>Places</b><span>Where to find medicine, water, fuel, parts and tools (Monterey Bay area, from OpenStreetMap).</span></a>
+    <a class="tile" href="/prep/"><div class="ico">🎒</div><b>Preparedness Coach</b><span>What your household has, and a prioritized list of what to get for an outage or disaster.</span></a>
+    <a class="tile" href="/guides/"><div class="ico">G</div><b>Guides</b><span>Water, power, radio, and first steps for a long outage.</span></a>
+    <a class="tile" href="/california/"><div class="ico">🌲</div><b>California guides</b><span>Earthquake, wildfire, tsunami, gardening and chicken guides.</span></a>
+    <a class="tile" href="/downloads.html"><div class="ico">⬇️</div><b>Downloads</b><span>Add books from the Kiwix catalog, the AI model, routes and addresses.</span></a>
+    <a class="tile" href="/status.html"><div class="ico">🛠️</div><b>Status</b><span>What's running, disk space, and restarting a service.</span></a>
+    <a class="tile" href="/about.html"><div class="ico">ℹ️</div><b>About &amp; licenses</b><span>Where the content and programs come from.</span></a>
+  </div>
+  <div class="status" id="status" aria-live="polite">
+    <span class="pill"><span class="dot" id="d-library"></span>Library</span>
+    <span class="pill"><span class="dot" id="d-ai"></span>Ask (AI)</span>
+    <span class="pill"><span class="dot" id="d-routes"></span>Routes</span>
+  </div>
+</main>
+<footer>Lantern Portable · Content from Kiwix, FEMA, CDC, UC ANR, US Army, OpenStreetMap and others. Check important information in the original sources.</footer>
+<script>
+async function refresh() {
+  try {
+    const s = await (await fetch('/api/portable/status')).json();
+    const by = Object.fromEntries(s.services.map(x => [x.name, x]));
+    for (const k of ['library', 'ai', 'routes']) {
+      const st = (by[k] || {}).state;
+      document.getElementById('d-' + k).className = 'dot ' + (st === 'running' ? 'ok' : st === 'starting' ? 'warn' : 'bad');
+      document.getElementById('d-' + k).parentElement.title = (by[k] || {}).detail || st;
+    }
+    document.getElementById('books').textContent = s.books ? `${s.books} book${s.books === 1 ? '' : 's'} on this drive.` : 'No books yet. Add some in Downloads.';
+    document.getElementById('firstrun').classList.toggle('hidden', s.books > 0);
+  } catch (e) {}
+}
+refresh(); setInterval(refresh, 5000);
+</script>
+</body>
+</html>

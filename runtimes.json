@@ -1,0 +1,33 @@
+{
+  "_comment": "Pinned third-party runtimes for the Windows build. tools/fetch_runtimes.py checks every sha256. Bump versions here (and the checksums) to update.",
+  "runtimes": [
+    {"id": "kiwix", "version": "3.8.1", "license": "GPL-3.0", "source": "https://github.com/kiwix/kiwix-tools/tree/3.8.1",
+     "url": "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-x86_64-3.8.1.zip",
+     "sha256": "fcd01ed2b93e9a68632c7863c83b9f66bf64406a66357be1df7b8b75596f3e45", "dest": "kiwix", "vcrt": true},
+    {"id": "llama-cpu", "version": "b13039", "license": "MIT", "source": "https://github.com/ggml-org/llama.cpp/tree/b13039",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13039/llama-b13039-bin-win-cpu-x64.zip",
+     "sha256": "92e7bd110d010e10618a5804193fe1fde535c8130ceb77976eb9cbf7d7d4fd5c", "dest": "llama/cpu", "vcrt": true,
+     "keep": ["llama-server.exe", "*.dll", "LICENSE*"], "drop": ["*-impl.dll"], "keep_also": ["llama-server-impl.dll"]},
+    {"id": "llama-vulkan", "version": "b13039", "license": "MIT", "source": "https://github.com/ggml-org/llama.cpp/tree/b13039",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13039/llama-b13039-bin-win-vulkan-x64.zip",
+     "sha256": "f9e5eaffab2f77fe6393d7b50af704bc6499736e4eab2dbe468f81b1f5e09e55", "dest": "llama/vulkan", "vcrt": true,
+     "keep": ["llama-server.exe", "*.dll", "LICENSE*"], "drop": ["*-impl.dll"], "keep_also": ["llama-server-impl.dll"]},
+    {"id": "jre", "version": "21.0.13.1+2", "license": "GPL-2.0-with-classpath-exception", "source": "https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2",
+     "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+     "sha256": "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1", "dest": "jre", "strip": 1},
+    {"id": "graphhopper", "version": "11.1", "license": "Apache-2.0", "source": "https://github.com/graphhopper/graphhopper/tree/11.1",
+     "url": "https://repo1.maven.org/maven2/com/graphhopper/graphhopper-web/11.1/graphhopper-web-11.1.jar",
+     "sha256": "8462f758d9ea49edaded557cec5c687a0a24f004ec371cd4daaeb0534824ea33", "dest": "graphhopper/graphhopper-web.jar", "file": true}
+  ],
+  "test_assets": [
+    {"id": "small.zim", "license": "openZIM test suite (GPL-3.0 repo, test data)",
+     "url": "https://raw.githubusercontent.com/openzim/zim-testing-suite/2edf72096208e60c82b6ebbe313baa552cc6af52/data/withns/small.zim",
+     "sha256": "64e67613388b0fc7d86c289d55f8d2f3a378d7e8ac107297325d1370cebfb478", "dest": "data/zims/small.zim"},
+    {"id": "andorra.osm.pbf", "license": "ODbL (c) OpenStreetMap contributors, from the GraphHopper 11.1 test files",
+     "url": "https://raw.githubusercontent.com/graphhopper/graphhopper/11.1/core/files/andorra.osm.pbf",
+     "sha256": "70998b72b5eed4b6a8565837b3d72c3b592c4dc4f1a7d5e964367d20508f188b", "dest": "test/andorra.osm.pbf"},
+    {"id": "stories260K.gguf", "license": "MIT (ggml-org/tiny-llamas)",
+     "url": "https://huggingface.co/ggml-org/tiny-llamas/resolve/99dd1a73db5a37100bd4ae633f4cfce6560e1567/stories260K.gguf",
+     "sha256": "047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b", "dest": "data/models/stories260K.gguf"}
+  ]
+}

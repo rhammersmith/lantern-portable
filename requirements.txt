@@ -1,0 +1,10 @@
+# Runtime (bundled into Lantern.exe by PyInstaller). Lantern's Ask and Preparedness Coach need the first six.
+fastapi==0.165.2
+starlette==1.10.0
+uvicorn==0.55.0
+httpx==0.29.0
+python-multipart==0.0.34
+lxml==6.2.1
+pillow==13.0.0
+pillow-heif==1.9.0
+pystray==0.19.5

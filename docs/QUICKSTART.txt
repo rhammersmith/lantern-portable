@@ -1,0 +1,16 @@
+LANTERN PORTABLE - quick start
+==============================
+
+1. Keep this folder on an exFAT (or NTFS) drive. FAT32 can't hold files over 4 GB.
+2. Double-click Lantern.exe. If Windows says "Windows protected your PC", click
+   "More info" then "Run anyway" (the app isn't code-signed).
+3. Your browser opens Lantern. Go to Downloads to add books, the AI model, the
+   routes pack and the address pack (needs internet once).
+4. Quit from the Lantern icon in the taskbar tray (bottom right).
+
+Everything stays in this folder: data\ holds your books, models, maps and
+Preparedness Coach inventory; logs\ has the log files.
+
+Emergency? If phones work, call 911 first.
+
+More: https://github.com/rhammersmith/lantern-portable
