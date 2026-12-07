@@ -58,6 +58,9 @@ class Gateway:
             "PREP_BACKUP_DIR": os.path.join(paths.DATA, "prep", "backups"),
             "PREP_CATALOG": os.path.join(paths.UPSTREAM, "prep", "catalog.json"),
             "PREP_SCENARIOS": os.path.join(paths.UPSTREAM, "prep", "scenarios.json"),
+            # optional Grok online mode: the key lives in data/settings.json on the drive (never in the zip)
+            "LANTERN_SETTINGS_FILE": paths.SETTINGS,
+            "LANTERN_GROK_ENV_FILE": "",
         })
         os.makedirs(os.environ["PREP_BACKUP_DIR"], exist_ok=True)
         cfg = os.environ["LANTERN_ASK_CONFIG"]
@@ -143,6 +146,56 @@ class Gateway:
                 raise HTTPException(403)
             gw.request_quit(); return {"ok": True}
 
+        # ---- optional Grok online mode (key stored in data/settings.json; never returned by the API)
+        def online_info():
+            on = sys.modules["online"]; cfg = gw.ask.ask_config()
+            return {"configured": bool(on.api_key()), "mode": on.box_mode(cfg), "model": on.model(cfg),
+                    "default_model": on.DEFAULT_MODEL, "settings_file": paths.SETTINGS}
+
+        @api.get("/api/portable/online")
+        def online_get():
+            return online_info()
+
+        @api.post("/api/portable/online")
+        async def online_set(request: Request):
+            j = await request.json()
+            if not isinstance(j, dict):
+                return JSONResponse({"error": "Send a JSON object."}, status_code=400)
+            ch = {}
+            if "api_key" in j:
+                k = str(j.get("api_key") or "").strip()
+                if k and (len(k) > 300 or not all(33 <= ord(c) < 127 for c in k)):
+                    return JSONResponse({"error": "That doesn't look like an API key."}, status_code=400)
+                ch["grok_api_key"] = k
+            if "mode" in j:
+                m = str(j.get("mode") or "auto")
+                if m not in ("auto", "offline"):
+                    return JSONResponse({"error": "mode must be auto or offline"}, status_code=400)
+                ch["online_mode"] = m
+            if "model" in j:
+                m = str(j.get("model") or "").strip()
+                if m and not all(c.isalnum() or c in "._-" for c in m) or len(m) > 64:
+                    return JSONResponse({"error": "Model names use letters, digits, '.', '_' and '-'."}, status_code=400)
+                ch["grok_model"] = m
+            if ch:
+                paths.save_settings(ch)
+            return online_info()
+
+        @api.post("/api/portable/online/test")
+        async def online_test():
+            on = sys.modules["online"]
+            if not on.api_key():
+                return {"ok": False, "error": "No API key saved."}
+            if not await asyncio.get_running_loop().run_in_executor(None, lambda: on.reachable(0)):
+                return {"ok": False, "error": "Can't reach the xAI API. Is this PC online?"}
+            text = ""
+            try:
+                async for piece in on.stream_chat([{"role": "user", "content": "In five words or fewer, say that Lantern's online mode works."}], 60, gw.ask.ask_config()):
+                    text += piece
+            except on.OnlineError as e:
+                return {"ok": False, "error": str(e)}
+            return {"ok": bool(text.strip()), "reply": text.strip()[:200], "model": on.model(gw.ask.ask_config())}
+
         @api.get("/api/dl/catalog")
         def cat(q: str = "", lang: str = "", category: str = "", name: str = "", start: int = 0, count: int = 30):
             return ok(lambda: downloader.catalog(q, lang, category, name, start, count))
@@ -222,6 +275,13 @@ class Gateway:
             gw.mgr.library_changed(); return {"books": len(library.zim_files())}
         return api
 
+    def _online_ok(self):
+        """Grok online mode can answer even when the local AI isn't installed or running."""
+        try:
+            return bool(sys.modules["online"].wanted("", self.ask.ask_config()))
+        except Exception:
+            return False
+
     def request_quit(self):
         pass   # replaced by the launcher
 
@@ -249,7 +309,7 @@ class Gateway:
             return await self.prep.app(scope, receive, send)
         if path.startswith(("/api/portable/", "/api/dl/")):
             return await self.api(scope, receive, send)
-        if path in ("/api/ask", "/api/translate") and scope["method"] == "POST" and self.mgr.ai.state != "running":
+        if path in ("/api/ask", "/api/translate") and scope["method"] == "POST" and self.mgr.ai.state != "running" and not self._online_ok():
             a = self.mgr.ai
             msg = (a.detail if a.state == "not_installed" else
                    "The AI is still starting. Try again in a minute." if a.state == "starting" else

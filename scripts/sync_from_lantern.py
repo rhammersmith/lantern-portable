@@ -18,7 +18,7 @@ COPY_DIRS = {  # source dir -> dest dir (whole tree, minus EXCLUDE)
     "web": "web", "california": "web/california", "prep": "prep", "content/quick-reference": "content/quick-reference",
 }
 COPY_FILES = [
-    "ask/app.py", "ask/retrieve.py", "ask/addrsearch.py", "ask/ask_config.json",
+    "ask/app.py", "ask/retrieve.py", "ask/addrsearch.py", "ask/online.py", "ask/ask_config.json",
     "routing/build_places.py", "routing/build_address_index.py", "routing/nad_extract.py",
     "routing/county_fetch.py", "routing/arcgis_fetch.py",
     "supplies/build_supplies.py", "supplies/supplies_data.py", "LICENSE", "docs/ADDRESSES.md",

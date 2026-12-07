@@ -80,7 +80,7 @@ for s in st.get("services", []):
 
 for path, needle in [("/", b"Lantern"), ("/ask.html", b"Ask"), ("/translate", b"Translate"), ("/routes.html", b"Routes"),
                      ("/supplies/", b"Places"), ("/prep/", b"Preparedness"), ("/guides/", b"Guides"), ("/california/", b"California"),
-                     ("/downloads.html", b"Downloads"), ("/status.html", b"Status"), ("/about.html", b"ODbL"),
+                     ("/downloads.html", b"Downloads"), ("/status.html", b"Status"), ("/settings.html", b"Grok"), ("/about.html", b"ODbL"),
                      ("/supplies/supplies.json", b"OpenStreetMap"), ("/library/", b"")]:
     code, b = req(path)
     check(f"page {path}", code == 200 and needle in b, f"HTTP {code}, {len(b)} bytes")
@@ -118,6 +118,82 @@ if a.expect_ai:
     check("Ask streams an answer", code == 200 and b"data: " in b and (b'"token"' in b or b'"done"' in b), b[-300:])
 else:
     check("Ask says the AI isn't installed", code == 503 and b"isn't installed" in b, b[:200])
+
+# ---------------------------------------------------------------- optional Grok online mode (mocked xAI endpoint)
+import http.server, threading
+
+
+class MockXAI(http.server.BaseHTTPRequestHandler):
+    mode, seen = "ok", []
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(n) or b"{}")
+        MockXAI.seen.append({"path": self.path, "auth": self.headers.get("Authorization"), "model": body.get("model"),
+                             "user": str(body.get("messages", [{}])[-1].get("content"))[:4000]})
+        if MockXAI.mode == "fail":
+            self.send_response(500); self.end_headers(); self.wfile.write(b'{"error": "mock failure"}'); return
+        self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
+        for w in ("Mock ", "Grok ", "answer [1]."):
+            self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": w}}]}).encode() + b"\n\n")
+        self.wfile.write(b"data: [DONE]\n\n")
+
+
+def ask_events(q, engine=None):
+    parts = [("question", q)] + ([("engine", engine)] if engine else [])
+    form = "".join(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n" for k, v in parts) + f"--{boundary}--\r\n"
+    code, b = req("/api/ask", data=form.encode(), headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, timeout=600)
+    evs = []
+    for line in b.decode("utf-8", "replace").split("\n"):
+        if line.startswith("data: "):
+            try: evs.append(json.loads(line[6:]))
+            except ValueError: pass
+    text = "".join(e.get("text", "") for e in evs if e.get("type") == "token")
+    engines = [e.get("engine") for e in evs if e.get("type") == "engine"]
+    return code, evs, text, engines
+
+
+code, d = js("/api/online")
+check("online mode is off with no key (offline only)", code == 200 and d.get("configured") is False, d)
+mock = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockXAI)
+threading.Thread(target=mock.serve_forever, daemon=True).start()
+code, d = js("/api/portable/online", data={"api_key": "test-key-not-real", "model": "grok-test", "mode": "auto"})
+check("save a Grok key in Settings (key never echoed)", code == 200 and d.get("configured") is True and "test-key" not in json.dumps(d), d)
+sfile = os.path.join(home, "data", "settings.json")
+sj = json.load(open(sfile, encoding="utf-8-sig"))
+check("key stored in data/settings.json", sj.get("grok_api_key") == "test-key-not-real", sorted(sj))
+sj["grok_base_url"] = f"http://127.0.0.1:{mock.server_address[1]}/v1"     # point online mode at the mock
+json.dump(sj, open(sfile, "w", encoding="utf-8"), indent=1)
+time.sleep(1.1)   # settings are re-read when the file's mtime changes
+code, evs, text, engines = ask_events("How do I purify water?")
+check("Ask answered by (mocked) Grok, labeled online", code == 200 and engines[:1] == ["grok"] and "Mock Grok answer" in text, f"{code} {engines} {text[:80]} {evs[-1:]}")
+last = MockXAI.seen[-1] if MockXAI.seen else {}
+check("Grok request carries key, model, library excerpts and the question",
+      last.get("auth") == "Bearer test-key-not-real" and last.get("model") == "grok-test" and last.get("path", "").endswith("/chat/completions")
+      and "Library excerpts" in last.get("user", "") and "Question: How do I purify water?" in last.get("user", ""), {k: str(v)[:60] for k, v in last.items()})
+n = len(MockXAI.seen)
+code, evs, text, engines = ask_events("How do I purify water?", engine="offline")
+check("Offline-only request never contacts Grok", len(MockXAI.seen) == n and "grok" not in engines
+      and (engines == ["gemma"] if a.expect_ai else True), f"{engines} calls {len(MockXAI.seen) - n}")
+MockXAI.mode = "fail"
+code, evs, text, engines = ask_events("How do I purify water?")
+fell = any(e.get("type") == "fallback" for e in evs)
+if a.expect_ai:
+    # the tiny CI test model may not fit the whole prompt, so only require that the local model took over
+    check("Grok error falls back to the offline AI", fell and engines[-1:] == ["gemma"] and "Mock" not in text, f"{engines} {text[:80]}")
+else:
+    check("Grok error falls back to the offline AI (none installed here, so an error)", fell and any(e.get("type") == "error" for e in evs), [e.get("type") for e in evs][-4:])
+MockXAI.mode = "ok"
+code, b = req("/api/translate", data={"text": "Boil water for one minute.", "source": "en", "target": "es"}, timeout=300)
+check("Translate via (mocked) Grok", code == 200 and b'"engine": "grok"' in b, b[-200:])
+code, d = js("/api/portable/online", data={"api_key": ""})
+sj = json.load(open(sfile, encoding="utf-8-sig")); sj.pop("grok_base_url", None); json.dump(sj, open(sfile, "w", encoding="utf-8"), indent=1)
+code2, d2 = js("/api/online")
+check("remove the key: back to offline only", d.get("configured") is False and d2.get("configured") is False, d2)
+mock.shutdown()
 
 if a.expect_routes:
     p1, p2 = a.route.split(";")

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · Lantern</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/portable.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32 16x16">
+</head>
+<body>
+<header class="top"><a class="home" href="/"><img class="logo" src="/lantern-icon.png" alt="" width="28" height="28">Lantern</a><span class="where">Portable · runs from this drive</span></header>
+<main class="wrap">
+  <h1>⚙️ Settings</h1>
+  <div class="card">
+    <h2>Online mode (Grok)</h2>
+    <p>Lantern works fully offline with its local AI. If you add a <b>Grok API key</b> from xAI, Ask and Translate can have <b>Grok</b> write the answer whenever this PC is online. Lantern still searches its own library first and cites the same sources; only the writing step goes online. With no internet, or if Grok doesn't answer within a few seconds, Lantern falls back to the offline AI automatically.</p>
+    <p class="note"><b>Privacy:</b> online mode sends your question and the matching library excerpts to xAI. Photos and voice memos always stay on this PC.</p>
+    <p id="state" class="small muted">Loading…</p>
+    <label for="key"><b>Grok API key</b></label><br>
+    <input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="xai-…" style="width:100%;max-width:32em"><br>
+    <p class="small muted">Get a key at <a href="https://console.x.ai/" target="_blank" rel="noopener">console.x.ai</a>. It's saved in plain text in <code id="sfile">data\settings.json</code> on this drive (never in the release zip), so anyone with the drive can read it. Use a key with a spending limit, and remove it before you lend the drive.</p>
+    <label for="mode"><b>Answers</b></label><br>
+    <select id="mode"><option value="auto">Auto: Grok when online, offline AI otherwise</option><option value="offline">Offline only (never use the internet)</option></select><br><br>
+    <label for="model"><b>Grok model</b></label><br>
+    <input id="model" spellcheck="false" style="width:16em"> <span class="small muted" id="defmodel"></span><br><br>
+    <div class="row">
+      <button class="primary" id="save">Save</button>
+      <button class="btn2" id="test">Test connection</button>
+      <button class="btn2" id="remove">Remove key</button>
+    </div>
+    <p id="msg" class="small"></p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function show(s) {
+  $('state').textContent = s.configured ? '✅ A Grok API key is saved.' + (s.mode === 'offline' ? ' Online mode is turned off (Offline only).' : ' Online mode is on (Auto).') : 'No key saved: Lantern answers with the offline AI only.';
+  $('mode').value = s.mode; $('model').value = s.model || ''; $('defmodel').textContent = 'Default: ' + s.default_model;
+  $('sfile').textContent = s.settings_file || 'data\\settings.json';
+  $('key').placeholder = s.configured ? '•••••••• (saved; type a new key to replace it)' : 'xai-…';
+}
+async function call(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Failed');
+  return j;
+}
+call('/api/portable/online').then(show).catch(e => $('state').textContent = e.message);
+$('save').onclick = async () => {
+  const body = { mode: $('mode').value, model: $('model').value.trim() };
+  if ($('key').value.trim()) body.api_key = $('key').value.trim();
+  try { show(await call('/api/portable/online', body)); $('key').value = ''; $('msg').textContent = 'Saved.'; } catch (e) { $('msg').textContent = e.message; }
+};
+$('remove').onclick = async () => {
+  try { show(await call('/api/portable/online', { api_key: '' })); $('msg').textContent = 'Key removed.'; } catch (e) { $('msg').textContent = e.message; }
+};
+$('test').onclick = async () => {
+  $('msg').textContent = 'Testing…';
+  try { const j = await call('/api/portable/online/test', {}); $('msg').textContent = j.ok ? `✅ Grok (${j.model}) answered: “${j.reply}”` : '❌ ' + j.error; } catch (e) { $('msg').textContent = e.message; }
+};
+</script>
+</body>
+</html>
