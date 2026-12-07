@@ -37,7 +37,7 @@ Use **exFAT**, not FAT32. FAT32 can't hold files over 4 GB, and the AI model (4.
 5. Open **Downloads**:
    - **Recommended** has a starter set of emergency books, the same kind Lantern carries.
    - **Browse catalog** searches the whole Kiwix catalog, which has about 3,000 books.
-   - **Add-ons** has the AI model (about 5.3 GB), the California routes pack and the address pack.
+   - **Add-ons** has the AI model (about 5.3 GB), the California routes pack (682 MB download, 1.3 GB installed) and the address pack (53 MB download, 179 MB installed).
 6. Quit from the tray icon. Lantern stops all its helper programs. Windows also stops them if Lantern.exe itself is killed, because they run in a job object.
 
 Running Lantern.exe a second time just opens the browser to the copy that's already running. Only one copy runs per folder.
