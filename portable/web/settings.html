@@ -33,12 +33,13 @@
   </div>
   <div class="card">
     <h2>Offline model</h2>
-    <p>Ask, Chat and Translate use <b>Gemma 4 E4B</b> (8 GB of RAM minimum, 16 GB recommended). <b>Downloads → Add-ons</b> can also fetch Gemma 4 26B-A4B (about 18.2 GB, including its vision projector) and the optional Qwen3-Embedding model. Lantern starts 26B only when this PC reports at least 32 GB of RAM. Choosing 26B here, or having used it on another PC, does not make a smaller PC load it: that PC keeps running E4B, or does not start the AI if E4B is not installed.</p>
+    <p>Ask, Chat and Translate pick a model from this PC's RAM. <b>Under 6.5 GB</b> (a typical 4 GB laptop), Lantern uses <b>Gemma 3 1B</b> and does not start Gemma 4, which can run out of memory or slow to a crawl. <b>From 6.5 GB up to 32 GB</b>, the model is <b>Gemma 4 E4B</b> (8 GB is a comfortable minimum, 16 GB is better). <b>32 GB and up</b> can use Gemma 4 26B-A4B when that add-on is installed. Choosing a larger model here, or having used it on another PC, does not make a smaller PC load it.</p>
     <p id="aimodel" class="small muted">Loading…</p>
     <label for="tier"><b>Which model to load</b></label><br>
     <select id="tier">
-      <option value="auto">Auto: Gemma 4 26B-A4B when this PC has 32 GB and the files are on the drive, otherwise E4B</option>
-      <option value="e4b">Always Gemma 4 E4B</option>
+      <option value="auto">Auto: Gemma 3 1B under 6.5 GB, Gemma 4 E4B on larger PCs, Gemma 4 26B-A4B when this PC has 32 GB and those files are on the drive</option>
+      <option value="light">Always Gemma 3 1B (text only, for PCs under 6.5 GB of RAM)</option>
+      <option value="e4b">Always Gemma 4 E4B (not started when this PC has under 6.5 GB of RAM)</option>
       <option value="26b">Prefer Gemma 4 26B-A4B, but only on a PC that reports at least 32 GB of RAM</option>
     </select><br><br>
     <button class="primary" id="savetier">Save and restart AI</button>

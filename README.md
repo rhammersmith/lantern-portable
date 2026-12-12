@@ -5,7 +5,7 @@ knowledge box for emergencies. Unzip it onto a USB drive, double-click **Lantern
 site with:
 
 - **Library**: offline books (Wikipedia, medical guides, repair manuals and more) from the [Kiwix](https://kiwix.org) catalog, served by `kiwix-serve`.
-- **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover the Gemma 4 E4B model, an optional Gemma 4 26B-A4B model (about 18.2 GB, only run on a PC with 32 GB of RAM), an optional embedding model for Ask, the routes pack and the address pack.
+- **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover Gemma 3 1B (for a PC under 6.5 GB of RAM), the Gemma 4 E4B model, an optional Gemma 4 26B-A4B model (about 18.2 GB, only run on a PC with 32 GB of RAM), an optional embedding model for Ask, the routes pack and the address pack.
 - **Ask, Chat and Translate**: Lantern's library-grounded assistant, a multi-turn chat page, and a translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on. **Chat** (`/chat.html`) keeps a conversation in the browser and can attach a photo, PDF, or text file. **Optional online mode:** add a Grok API key in **Settings**, and Grok writes Ask and Translate answers from the same library sources whenever the PC is online. It falls back to the offline model automatically (see [Online mode (Grok)](#online-mode-grok)). Chat itself stays on the offline model.
 - **Routes**: driving, walking and bike directions anywhere in California with [GraphHopper](https://github.com/graphhopper/graphhopper), plus place search and street-address search. These are optional packs.
 - **Preparedness Coach**: a household inventory and prioritized gap lists for outages and disasters, using lists from Ready.gov, CDC and NOAA.
@@ -29,14 +29,14 @@ No installer and no admin rights are needed. Lantern only listens on this comput
 - **Built with Grok Build and Grok Bot**, like [Lantern](https://github.com/rhammersmith/Lantern), whose development with Grok
   started on 26 November 2026. The portable edition was built and tested on 6 December 2026: the launcher, downloader, Windows CI and this README.
 - **The Grok API powers the optional online mode** for Ask and Translate (and Lantern's admin bot on the Pi).
-- **Gemma runs everything offline.** Gemma 4 E4B on llama.cpp answers on the PC, and it is the automatic fallback whenever no key is set or the internet is down.
+- **Gemma runs everything offline.** Gemma 4 E4B on llama.cpp answers on most PCs, and Gemma 3 1B answers on a PC with under 6.5 GB of RAM. The offline model is the automatic fallback whenever no key is set or the internet is down.
 
 ## Requirements
 
 | | Minimum | Recommended |
 |---|---|---|
 | Windows | 10 or 11, 64-bit (x64) | |
-| RAM | 4 GB (library, routes, Coach) | **8 GB minimum for the AI; 16 GB recommended.** 32 GB lets Lantern use Gemma 4 26B-A4B when that model is on the drive |
+| RAM | 4 GB (library, routes, Coach, and Gemma 3 1B) | **8 GB minimum for Gemma 4 E4B; 16 GB recommended.** Under 6.5 GB, Lantern uses Gemma 3 1B. 32 GB lets Lantern use Gemma 4 26B-A4B when that model is on the drive |
 | Drive | 1 GB for the app; add space for books and add-ons | 64 GB or more, USB 3 |
 | Internet | Only for downloading books and add-ons | |
 
@@ -52,11 +52,12 @@ Use **exFAT**, not FAT32. FAT32 can't hold files over 4 GB, and the AI model (4.
 2. Unzip it to the drive. You get a `Lantern` folder.
 3. Open the folder and double-click **Lantern.exe**. The first time, Windows SmartScreen may say *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
 4. Your browser opens `http://127.0.0.1:8470/`, or another free port if 8470 is taken. A Lantern icon also appears in the tray at the bottom right, with Open, Downloads, Status, service status, Open data folder, Open logs folder and **Quit Lantern**.
-5. Open **Downloads**:
+5. If the drive has no AI model and no library books yet, the home page shows a **first-run setup** guide. It reads this PC's RAM and the free space on the drive, explains which model fits, and can download that model plus a short set of offline books. **Skip / I'm offline** dismisses the guide (saved on the drive) so you can copy `.gguf` and `.zim` files in yourself. Once a model or a book is on the drive, the normal home page is what you see.
+6. Open **Downloads**:
    - **Recommended** has a starter set of emergency books, the same kind Lantern carries.
    - **Browse catalog** searches the whole Kiwix catalog, which has about 3,000 books.
-   - **Add-ons** has the AI model (Gemma 4 E4B, about 5.3 GB), an optional Gemma 4 26B-A4B model (about 18.2 GB; Lantern runs it only on a PC that reports at least 32 GB of RAM), an optional Qwen3-Embedding model (about 639 MB), the California routes pack (682 MB download, 1.3 GB installed) and the address pack (53 MB download, 179 MB installed). A download that would drop the drive below the free-space reserve is refused.
-6. Quit from the tray icon. Lantern stops all its helper programs. Windows also stops them if Lantern.exe itself is killed, because they run in a job object.
+   - **Add-ons** has Gemma 3 1B (about 806 MB, for a PC under 6.5 GB of RAM), Gemma 4 E4B (about 5.3 GB, for larger PCs), an optional Gemma 4 26B-A4B model (about 18.2 GB; Lantern runs it only on a PC that reports at least 32 GB of RAM), an optional Qwen3-Embedding model (about 639 MB), the California routes pack (682 MB download, 1.3 GB installed) and the address pack (53 MB download, 179 MB installed). A download that would drop the drive below the free-space reserve is refused.
+7. Quit from the tray icon. Lantern stops all its helper programs. Windows also stops them if Lantern.exe itself is killed, because they run in a job object.
 
 Running Lantern.exe a second time just opens the browser to the copy that's already running. Only one copy runs per folder.
 
@@ -106,7 +107,7 @@ Everything uses paths relative to `Lantern.exe`. `TEMP` and `TMP` point to `data
 ```json
 {"port": 8470, "open_browser": true, "ai_autostart": true, "ai_backend": "auto",
  "model": "models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf", "mmproj": "models/gemma-4-E4B-it-qat-mmproj-F16.gguf",
- "draft": "models/mtp-gemma-4-E4B-it.gguf", "model_tier": "auto", "ctx": 4096, "threads": 0,
+ "draft": "models/mtp-gemma-4-E4B-it.gguf", "model_tier": "auto", "setup_skipped": false, "ctx": 4096, "threads": 0,
  "graph": "maps/graph-california", "places_db": "maps/places.db", "addresses_db": "maps/addresses.db",
  "routes_heap": "1g", "free_space_guard_gb": 3}
 ```
@@ -115,7 +116,13 @@ Online mode adds `grok_api_key`, `online_mode` (`auto` or `offline`) and `grok_m
 
 `ai_backend` can be `auto`, `cpu` or `vulkan`. If the MTP draft model (used to speed up answers) fails, Lantern restarts the AI without it.
 
-`model_tier` can be `auto` (the default), `e4b`, or `26b`. Auto keeps Gemma 4 E4B. It switches to Gemma 4 26B-A4B only when both `gemma-4-26B-A4B-it*.gguf` and a matching `mmproj` file are in `data\models` and Windows reports at least about 32 GB of RAM (the cutoff is 30 GiB, because a 32 GB PC often reports a little less). On a smaller PC, Lantern does not start 26B at all, even if Settings says 26B or the model path in `settings.json` names that file. It uses E4B when that model is on the drive, and otherwise leaves the AI off with a note. A `model` path that names some other file (the CI smoke test uses a tiny GGUF this way) is loaded as-is.
+`model_tier` can be `auto` (the default), `light`, `e4b`, or `26b`.
+
+- **Under 6.5 GiB of RAM** (a 4 GB Windows laptop reports about this or less), auto uses Gemma 3 1B (`gemma-3-1b-it-Q4_K_M.gguf`, about 806 MB) when that file is in `data\models`. Gemma 4 E4B and Gemma 4 26B-A4B are not started, even if Settings says E4B or 26B, because they can run out of memory or slow to a crawl. If only a larger model is on the drive, the AI stays off and the status line says so.
+- **From 6.5 GiB up to 30 GiB**, auto uses Gemma 4 E4B.
+- **30 GiB and up** (a 32 GB PC often reports a little less than 32), auto uses Gemma 4 26B-A4B when both `gemma-4-26B-A4B-it*.gguf` and a matching `mmproj` file are in `data\models`. Otherwise it uses E4B.
+
+Choosing 26B in Settings, or a model path that names that file, does not start 26B under 30 GiB. Choosing Gemma 3 1B in Settings does start that file on a larger PC, when you want the small model on purpose. A `model` path that names some other file (the CI smoke test uses a tiny GGUF this way) is loaded as-is, including on a 4 GB PC. `setup_skipped` is set when you choose **Skip / I'm offline** on the first-run guide.
 
 ### Chat
 
@@ -156,7 +163,7 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 
 - **SmartScreen and antivirus**: Lantern.exe is unsigned, and PyInstaller apps are sometimes flagged by antivirus heuristics as false positives. The build is reproducible from this repo's GitHub Actions workflow, and the release lists SHA-256 checksums.
 - **USB 2 drives are slow**: the AI model loads in a minute or more, and first searches in big books are slow. Use USB 3 and a fast drive.
-- **AI speed**: a typical Ask takes about 20 to 90 seconds on a modern laptop CPU. Under 8 GB of RAM the AI may not start or may swap heavily.
+- **AI speed**: a typical Ask takes about 20 to 90 seconds on a modern laptop CPU. Under 6.5 GB of RAM, Lantern uses Gemma 3 1B instead of Gemma 4 E4B. Between 6.5 and 8 GB, Gemma 4 E4B may be slow.
 - **One user**: the site is only reachable from the computer it runs on. That's on purpose: there is no hotspot, no login and no remote admin as on the Pi.
 - **Not from Lantern**: the hotspot, firewall, Tailscale, the admin bot, the PDF full-text index of the Pi's collection, California map tiles (PMTiles), Lantern's media server, and the Linux code-execution sandbox are not part of this edition. Chat's Research mode uses the local model instead of a second machine.
 - **Places** covers the Monterey Bay area only, like Lantern's.
@@ -166,5 +173,5 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 - `python scripts/sync_from_lantern.py ../Lantern` refreshes `upstream/` from a Lantern checkout. See [docs/SYNC.md](docs/SYNC.md).
 - To run from source on Windows or Linux: `pip install -r requirements.txt`, put runtimes under `runtime/` (`python tools/fetch_runtimes.py --dest .` on Windows), then run `python launcher/lantern.py`.
 - For a smoke test, run `python tools/smoke_test.py --home <drive folder> [--exe <drive folder>\Lantern.exe] [--expect-ai] [--expect-routes] [--online]`.
-- Unit tests: `python -m pytest -q tests` (topic shelves, quick-reference cards, embedding fallback, RAM model tiers, Chat uploads).
+- Unit tests: `python -m pytest -q tests` (topic shelves, quick-reference cards, embedding fallback, the three RAM model tiers, first-run setup, Chat uploads).
 - CI: [build.yml](.github/workflows/build.yml) builds on `windows-latest`. It downloads pinned runtimes and checks their sha256, builds Lantern.exe, zips the drive folder, then unzips it fresh and runs the smoke test with a tiny test ZIM, a tiny GGUF model and an Andorra routing graph built with `build-routes.cmd`. Version tags (`v*`) publish the zip as a release.

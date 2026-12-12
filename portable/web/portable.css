@@ -20,3 +20,8 @@
 table.lic{border-collapse:collapse;width:100%;font-size:14px}
 table.lic td,table.lic th{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
 @media (prefers-color-scheme: dark){.dl-list button,.btn2,.tabs button{background:#222;color:#eee}.dl-list li{border-color:#333}.prog{background:#333}}
+#setup .choices{list-style:none;padding:0;margin:12px 0}
+#setup .choices li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+#setup .choices input{margin-top:4px;width:18px;height:18px;flex:none}
+#setup .choices .meta{flex:1;min-width:0}
+#setup .choices .meta b{display:block}

@@ -15,7 +15,21 @@
   <h1>Knowledge for when the internet is down</h1>
   <p class="lead">Everything here runs from this drive on this computer. No internet needed once your books and add-ons are downloaded.</p>
   <div class="banner"><b>Emergency?</b> If phones work, call <b>911</b> first. This library helps when help is far away. It doesn't replace it.</div>
-  <div class="card hidden" id="firstrun"><b>👋 First time?</b> Open <a href="/downloads.html">Downloads</a> to pick books for the library and, if you like, the AI model, the routes pack and the address pack. Downloads keep going if the connection drops and can be resumed.</div>
+  <div class="card hidden" id="setup">
+    <h2>👋 Set up Lantern</h2>
+    <p id="setup-why"></p>
+    <p class="small" id="setup-disk"></p>
+    <ul class="choices" id="setup-choices"></ul>
+    <div class="row">
+      <button class="primary" id="setup-go" type="button">Download starter set</button>
+      <a class="btn" href="/downloads.html">Customize in Downloads</a>
+      <button id="setup-skip" type="button">Skip / I'm offline</button>
+    </div>
+    <p class="small muted">Skip if you will copy the <code>.gguf</code> and <code>.zim</code> files onto this drive yourself, or if this computer has no internet. You can open this guide again from the home page.</p>
+    <p class="small" id="setup-msg" role="status"></p>
+    <ul class="dl-list" id="setup-jobs"></ul>
+  </div>
+  <p class="small hidden" id="setup-again"><button class="btn2" id="setup-reopen" type="button">Show the setup guide</button> <span class="muted">No AI model or library books on this drive yet.</span></p>
   <div class="grid">
     <a class="tile" href="/ask.html"><div class="ico">💬</div><b>Ask</b><span>Ask a question or send a photo. Answers cite the library. Needs the AI add-on or online mode (Settings).</span></a>
     <a class="tile" href="/chat.html"><div class="ico">🗨️</div><b>Chat</b><span>A back-and-forth conversation. Attach a photo, PDF, or text file. Needs the AI add-on.</span></a>
@@ -49,10 +63,10 @@ async function refresh() {
       document.getElementById('d-' + k).parentElement.title = (by[k] || {}).detail || st;
     }
     document.getElementById('books').textContent = s.books ? `${s.books} book${s.books === 1 ? '' : 's'} on this drive.` : 'No books yet. Add some in Downloads.';
-    document.getElementById('firstrun').classList.toggle('hidden', s.books > 0);
   } catch (e) {}
 }
 refresh(); setInterval(refresh, 5000);
 </script>
+<script src="/setup.js"></script>
 </body>
 </html>

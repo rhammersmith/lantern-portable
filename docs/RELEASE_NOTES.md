@@ -1,5 +1,9 @@
 Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, Preparedness Coach and router that run from a thumb drive. Nothing is installed on the PC.
 
+**Unreleased**
+- **Lightweight model:** on a PC that reports under 6.5 GB of RAM, Lantern uses Gemma 3 1B IT Q4_K_M (about 806 MB) when that file is installed, and does not start Gemma 4 E4B or 26B-A4B. From 6.5 GB up to 32 GB, Gemma 4 E4B stays the default. 32 GB can still use Gemma 4 26B-A4B when it is installed. Download Gemma 3 1B from **Downloads → Add-ons**.
+- **First-run setup:** with no `.gguf` in `data\models` and no `.zim` in `data\zims`, the home page explains which model fits this PC and offers that model plus a short set of offline books, with download progress. **Skip / I'm offline** dismisses the guide. After a model or a book is installed, the normal home page returns.
+
 **New in v0.3.0: Chat, topic shelves, optional re-ranking, RAM-aware models**
 - **Chat** (`/chat.html`) is a multi-turn conversation with the offline model. Attach a photo, PDF, or text file. Photos use the Gemma vision projector when that file is installed. Uploads live in `data\tmp\chat` and are deleted after 7 days.
 - **Ask** uses the newer topic shelves and quick-reference cards, so a question about latrines, farming, or a deep cut searches the matching books directly.
@@ -23,7 +27,7 @@ Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, P
 5. To quit, right-click the lantern icon in the system tray and choose **Quit**.
 
 **What's included:** no books, AI model or map data. Download them in the app:
-- AI model for Ask/Translate (Gemma 4 E4B, about 5.3 GB, Apache-2.0; 8 GB RAM minimum, 16 GB recommended)
+- AI model for Ask/Translate. Gemma 3 1B (about 806 MB, Gemma Terms of Use) on a PC under 6.5 GB of RAM. Gemma 4 E4B (about 5.3 GB, Apache-2.0; 8 GB RAM minimum, 16 GB recommended) on a larger PC.
 - California routes pack (682 MB download) and address pack (53 MB), from the [packs-california release](https://github.com/rhammersmith/lantern-portable/releases/tag/packs-california). Data © OpenStreetMap contributors, ODbL 1.0.
 
 **Bundled runtimes** (versions and checksums pinned in `runtimes.json`): kiwix-tools 3.8.1, llama.cpp b13039 (CPU + Vulkan), Eclipse Temurin JRE 21.0.13.1, GraphHopper 11.1. Licenses are on the About page and in THIRD_PARTY_NOTICES.md. Verify the zip with `SHA256SUMS.txt`.
