@@ -28,7 +28,7 @@ async function refresh() {
   $('svc').querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; await fetch(`/api/portable/service/${b.dataset.r}/restart`, { method: 'POST' }); refresh(); });
   const ram = s.ram / 1024 ** 3;
   $('sys').innerHTML = `Lantern Portable ${esc(s.version)} (Lantern ${esc(s.upstream)}) · ${s.books} book(s) · ${gb(s.disk.free)} free of ${gb(s.disk.total)} (${esc(s.disk.fs || '?')}) · RAM ${ram.toFixed(0)} GB`
-    + (ram && ram < 7.5 ? ' · <b class="err">Under 8 GB of RAM: the AI may not run well.</b>' : ram && ram < 15 ? ' · 16 GB is recommended for the AI.' : '')
+    + (ram && ram < 6.5 ? ' · <b class="err">Under 6.5 GB of RAM: Lantern uses Gemma 3 1B and does not start Gemma 4 E4B.</b>' : ram && ram < 7.5 ? ' · Under 8 GB of RAM: Gemma 4 E4B may be slow.' : ram && ram < 15 ? ' · 16 GB is recommended for Gemma 4 E4B.' : '')
     + ` · Map tiles: ${s.map_zim ? esc(s.map_zim) : 'none (Routes shows a plain background)'} · Place search: ${s.places_ready ? 'ready' : 'needs the routes pack'} · Addresses: ${s.addresses_ready ? 'ready' : 'not installed'}`;
 }
 refresh(); setInterval(refresh, 3000);

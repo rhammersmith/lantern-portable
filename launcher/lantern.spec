@@ -22,7 +22,7 @@ def upstream_imports():
 
 hidden = upstream_imports() + collect_submodules("uvicorn") + ["python_multipart", "multipart", "pystray._win32",
           "portable.gateway", "portable.services", "portable.downloader", "portable.library",
-          "portable.chat", "portable.research", "portable.models", "lxml.html", "lxml.etree"]
+          "portable.chat", "portable.research", "portable.models", "portable.setup", "lxml.html", "lxml.etree"]
 datas, binaries = [], []
 for pkg in ("pillow_heif",):
     d, b, h = collect_all(pkg); datas += d; binaries += b; hidden += h

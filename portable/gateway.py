@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import __version__, chat as chatmod, downloader, library, models, paths, winsys
+from . import __version__, chat as chatmod, downloader, library, models, paths, setup, winsys
 
 log = logging.getLogger("lantern.gateway")
 mimetypes.add_type("application/javascript", ".js")
@@ -316,7 +316,8 @@ class Gateway:
                     "model_name": info["model_name"], "note": info["note"],
                     "strong_available": info["strong_available"],
                     "embed_name": os.path.basename(info["embed"]) if info["embed"] else "",
-                    "ram_gb": round(ram / (1024 ** 3), 1) if ram else 0}
+                    "ram_gb": round(ram / (1024 ** 3), 1) if ram else 0,
+                    "ram_tier": setup.ram_tier(ram)}
 
         @api.get("/api/portable/models")
         def models_get():
@@ -328,8 +329,8 @@ class Gateway:
             if not isinstance(j, dict):
                 return JSONResponse({"error": "Send a JSON object."}, status_code=400)
             tier = str(j.get("model_tier") or "auto").strip().lower()
-            if tier not in ("auto", "e4b", "26b"):
-                return JSONResponse({"error": "model_tier must be auto, e4b, or 26b."}, status_code=400)
+            if tier not in models.TIERS:
+                return JSONResponse({"error": "model_tier must be auto, light, e4b, or 26b."}, status_code=400)
             paths.save_settings({"model_tier": tier})
             ai = gw.mgr.ai
             ai.backend, ai.tried, ai.use_draft = None, set(), True
@@ -339,6 +340,21 @@ class Gateway:
             gw.mgr.embed.start()
             return model_info()
 
+        def setup_snapshot():
+            du = shutil.disk_usage(paths.DATA)
+            s = paths.settings()
+            guard = float(s.get("free_space_guard_gb", 3)) * 1024 ** 3
+            return setup.snapshot(paths.MODELS, paths.ZIMS, winsys.total_ram_bytes(), du.free, guard,
+                                  winsys.filesystem_type(paths.DATA), s)
+
+        def setup_skip(skipped):
+            paths.save_settings({setup.SKIP_KEY: bool(skipped)})
+
+        def setup_start(addon_id, zim_names):
+            return setup.queue_starter(gw.dl, addon_id, zim_names,
+                                       lambda name: downloader.catalog(name=name, count=8))
+
+        setup.install_routes(api, setup_snapshot, setup_skip, setup_start)
         return api
 
     def _ai_down_message(self):
