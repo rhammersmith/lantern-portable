@@ -123,6 +123,43 @@ ENG_IDS, OTHER_IDS = classify_ids()
         new_c = ("# Optional semantic re-rank. LANTERN_EMBED_URL is set only while a local embedding server is running.\n"
                  "# When it is empty, Ask keeps keyword order immediately (no request and no wait).\n")
         text = text.replace(old_c, new_c)
+    # library.xml is read as text. "&amp;" in a title must become "&" or "Lantern Radio & Comms"
+    # never matches the kiwix-serve book title and the hit keeps the display title as its name.
+    old_assign = 'books[a["id"]] = (a.get("name", ""), a.get("title", ""), a.get("language", ""))'
+    new_assign = 'books[a["id"]] = (_xml_attr(a.get("name", "")), _xml_attr(a.get("title", "")), a.get("language", ""))'
+    if "def _xml_attr(" not in text and old_assign in text:
+        if not re.search(r"(?m)^import html$", text):
+            text = text.replace("import os, re, sqlite3", "import html\nimport os, re, sqlite3", 1)
+        helper = (
+            "def _xml_attr(value):\n"
+            '    """library.xml is scanned as text, so "&amp;" would stay escaped and miss the title-to-name map."""\n'
+            "    return html.unescape(value or \"\")\n\n"
+        )
+        text = text.replace("def _book_ids():\n", helper + "def _book_ids():\n", 1)
+        text = text.replace(old_assign, new_assign, 1)
+    # A Lantern tree that already has the pack boost may fetch article text from a fixed kiwix port.
+    # Portable serves the library under KIWIX (url root /library) on whatever port the drive picked.
+    old_fetch = 'urllib.request.urlopen("http://127.0.0.1:8099" + link, timeout=4)'
+    if old_fetch in text:
+        text = text.replace(old_fetch, "urllib.request.urlopen(_article_url(link), timeout=4)", 1)
+        if "def _article_url(" not in text:
+            article = (
+                "def _article_url(link):\n"
+                '    """Article URL on this machine\'s kiwix-serve. KIWIX includes the library root."""\n'
+                "    link = (link or \"\").strip()\n"
+                "    if link.startswith((\"http://\", \"https://\")):\n"
+                "        return link\n"
+                "    parts = urllib.parse.urlsplit(KIWIX)\n"
+                "    origin = urllib.parse.urlunsplit((parts.scheme, parts.netloc, \"\", \"\", \"\"))\n"
+                "    root = (parts.path or \"\").rstrip(\"/\")\n"
+                "    if not link.startswith(\"/\"):\n"
+                "        link = \"/\" + link\n"
+                "    if root and not (link == root or link.startswith(root + \"/\")):\n"
+                "        link = root + link\n"
+                "    return origin + link\n\n"
+            )
+            anchor = "def _lantern_body(" if "def _lantern_body(" in text else "def semantic_rerank("
+            text = text.replace(anchor, article + anchor, 1)
     return text
 
 

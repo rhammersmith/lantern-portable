@@ -40,3 +40,28 @@ def test_embed_patch_is_local_and_idempotent():
     twice = mod.portable_patches("ask/retrieve.py", once)
     assert twice == once
     assert mod.portable_patches("ask/app.py", "prepperdisk|") == "prepperdisk|"
+
+
+def test_synced_retrieve_keeps_lantern_boost_and_drops_fixed_kiwix_port():
+    mod = load_sync()
+    live = (ROOT / "upstream" / "ask" / "retrieve.py").read_text(encoding="utf-8")
+    assert mod.portable_patches("ask/retrieve.py", live) == live
+    snippet = '''\
+import os, re, sqlite3
+def _book_ids():
+    xml = open(LIBRARY_XML).read()
+    books = {}
+    books[a["id"]] = (a.get("name", ""), a.get("title", ""), a.get("language", ""))
+    return books
+
+def _lantern_body(r):
+    html = urllib.request.urlopen("http://127.0.0.1:8099" + link, timeout=4).read(60)
+'''
+    patched = mod.portable_patches("ask/retrieve.py", snippet)
+    assert "def _xml_attr(" in patched
+    assert 'html.unescape' in patched
+    assert "_xml_attr(a.get(\"title\"" in patched or "_xml_attr(a.get(\"name\"" in patched
+    assert 'urlopen("http://127.0.0.1:8099" + link' not in patched
+    assert "def _article_url(" in patched
+    assert "urlopen(_article_url(link), timeout=4)" in patched
+    assert mod.portable_patches("ask/retrieve.py", patched) == patched
