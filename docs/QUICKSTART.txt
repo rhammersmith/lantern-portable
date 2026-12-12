@@ -5,7 +5,8 @@ LANTERN PORTABLE - quick start
 2. Double-click Lantern.exe. If Windows says "Windows protected your PC", click
    "More info" then "Run anyway" (the app isn't code-signed).
 3. Your browser opens Lantern. Go to Downloads to add books, the AI model, the
-   routes pack and the address pack (needs internet once).
+   routes pack and the address pack (needs internet once). Chat is the
+   multi-turn page; Ask is the one that cites the library.
 4. Quit from the Lantern icon in the taskbar tray (bottom right).
 
 Everything stays in this folder: data\ holds your books, models, maps and

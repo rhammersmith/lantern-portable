@@ -23,5 +23,6 @@ The full license texts ship inside each component's folder where the upstream ar
 
 - **Kiwix ZIM books**: each keeps its own license and attribution, shown in the library.
 - **Gemma 4 E4B (GGUF by Unsloth)**: Apache-2.0. https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF (pinned revision in `addons.json`).
+- **Optional models** (downloaded from Add-ons, or copied into `data\models`; not bundled in the zip): Gemma 4 26B-A4B, GGUF by Unsloth, https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF (pinned revision in `addons.json`), Apache-2.0. Qwen3-Embedding-0.6B, https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF (pinned revision in `addons.json`), Apache-2.0. Lantern starts the 26B model only on a PC that reports at least about 32 GB of RAM.
 - **OpenStreetMap data** (routes pack, place search, address pack, Places page): © OpenStreetMap contributors, Open Database License 1.0. https://www.openstreetmap.org/copyright
 - **Lantern content** (upstream/): MIT. The Preparedness Coach lists and quick-reference cards quote or paraphrase US Government public-domain sources (Ready.gov/FEMA, CDC, NOAA, NIH/NIAID, USDA FSIS), each cited on the item.

@@ -49,7 +49,11 @@ WEIGHTS = {
     "gutenberg_en_lcc-s": 1.1, "gutenberg_en_lcc-r": 0.9,
     "ifixit": 1.2, "diy.": 1.3, "mechanics.": 1.3, "ham.": 1.3, "boardgames.": 1.3, "gardening.": 1.1, "outdoors.": 1.1, "cooking.": 1.0,
     "wikipedia_en_all": 1.0, "wikipedia_en_top1m": 0.9, "wikibooks": 0.8, "wikivoyage": 0.6,
+    "stackoverflow.": 1.2, "codereview.": 1.0, "softwareengineering.": 1.0, "cs.stackexchange": 1.0, "dba.": 1.0,
+    "unix.": 1.1, "askubuntu.": 1.0, "superuser.": 1.0, "freecodecamp": 1.0, "vi.stackexchange": 1.0, "devops.": 1.0,
     "maps_en": 0.0, "wiktionary": 0.3, "libretexts": 0.8, "armypubs": 1.0,
+    "medcoe": 1.4, "cd3wd": 1.3, "gutenberg_en_lcc-t": 1.1, "lrnselfreliance": 1.1, "libretexts.org_en_workforce": 1.1,
+    "chemistry.": 1.0, "physics.": 1.0, "biology.": 1.0, "earthscience.": 1.0, "crafts.": 1.0, "phet": 0.5,
 }
 ARMY_DOWN = re.compile(r"(^(STP|TM [0-9]|TM [1-9]|ATP 4-|FM 4-0|SD |AR |PAM |DA PAM|ADP |TB |SB |EM )|rigging|airdrop|maintenance|operator|repair parts)", re.I)
 ARMY_UP = re.compile(r"(surviv|first aid|field hygiene|sanitation|medic|casualty|water|cold weather|desert|jungle|mountain|tactical combat casualty)", re.I)
@@ -175,21 +179,47 @@ def keywords(q):
     return kept or words
 
 def _book_ids():
-    xml = open(LIBRARY_XML).read()
+    try:
+        xml = open(LIBRARY_XML, encoding="utf-8").read()
+    except OSError:
+        return {}
     books = {}
     for m in re.finditer(r"<book ([^>]*)>", xml):
         a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
         books[a["id"]] = (a.get("name", ""), a.get("title", ""), a.get("language", ""))
     return books
 BOOKS = _book_ids()
-ENG_IDS = [i for i, (_, _, l) in BOOKS.items() if l == "eng"]
-OTHER_IDS = [i for i, (_, _, l) in BOOKS.items() if l != "eng"]
+# 2026-12-11 focus: books left out of Ask's general search (fiction, games, computer/IT). They stay in the
+# library and are searched only when a topic route below asks for them (morale, coding, tech).
+FICTION_SRC = ("gutenberg_en_lcc-pz", "gutenberg_en_lcc-ps", "boardgames.")
+TECH_SRC = ("stackoverflow.", "devdocs", "codereview.", "softwareengineering.", "cs.stackexchange", "dba.", "freecodecamp",
+            "vi.stackexchange", "devops.", "security.", "cloudflare", "superuser.", "serverfault.", "askubuntu.", "unix.",
+            "android.", "networkengineering.", "archlinux", "gentoo", "www.mankier", "openwrt", "raspberrypi.", "arduino.",
+            "iot.", "robotics.", "electronics.")
+ASK_SKIP = FICTION_SRC + TECH_SRC + ("maps_en", "wiktionary", "phet")
+def classify_ids(books=None):
+    """English and other book ids for general Ask search. Topic shelves still reach skipped books by name."""
+    books = BOOKS if books is None else books
+    eng, other = [], []
+    for i, (n, _, lang) in books.items():
+        if n.startswith(ASK_SKIP):
+            continue
+        (eng if lang == "eng" else other).append(i)
+    return eng, other
+
+ENG_IDS, OTHER_IDS = classify_ids()
 TITLE2NAME = {t: n for n, t, _ in BOOKS.values()}
 
 def kiwix_in(prefixes, kw, n=10):
     """2026-11-28 ask-fixes: search only the named books (e.g. restarters+ifixit for phones)."""
     ids = [i for i, (nm, _, l) in BOOKS.items() if nm.startswith(tuple(prefixes))]
-    return kiwix_search(kw, n, only=ids) if ids and kw else []
+    if not (ids and kw):
+        return []
+    # 2026-12-11: Kiwix refuses one search across books in different languages, so search each language apart
+    langs = {}
+    for i in ids:
+        langs.setdefault(BOOKS[i][2], []).append(i)
+    return [r for grp in langs.values() for r in kiwix_search(kw, n, only=grp)]
 
 def pdf_expr(expr, n=3, prefer=("books", "zimgit", "irp.fas.org", "armypubs")):
     """2026-11-28 ask-fixes: one FTS query, returned in pdf_search format."""
@@ -233,9 +263,29 @@ def _kiwix_items(data):
             continue
     return items
 
+_SERVED = {"ids": None, "at": 0.0}
+
+def served_ids():
+    """2026-12-11: ids kiwix-serve actually has loaded. library.xml can list a book kiwix-serve has not loaded
+    yet (added during a download run), and one unknown id makes Kiwix reject the whole search with a 400."""
+    import time as _t
+    if _SERVED["ids"] is None or _t.time() - _SERVED["at"] > 300:
+        try:
+            data = urllib.request.urlopen(KIWIX + "/catalog/v2/entries?count=-1", timeout=2).read().decode()
+            _SERVED["ids"] = set(re.findall(r"<id>urn:uuid:([0-9a-f-]+)</id>", data))
+        except Exception:
+            _SERVED["ids"] = None
+        _SERVED["at"] = _t.time()
+    return _SERVED["ids"]
+
 def kiwix_search(kw, n=20, only=None):
     out = []
     def one(ids):
+        live = served_ids()
+        if live:
+            ids = [i for i in ids if i in live]
+            if not ids:
+                return []
         qs = "&".join(f"books.id={i}" for i in ids) + "&" + urllib.parse.urlencode(
             {"pattern": " ".join(kw), "format": "xml", "pageLength": n})
         try:
@@ -292,6 +342,41 @@ PREG_Q = re.compile(r"\b(pregnan\w*|prenatal|childbirth|giving birth|labou?r|mid
 GOAT_Q = re.compile(r"\b(goats?|dairy goat|milking (a |the )?goat|shelter, feed, and milk)\b", re.I)
 SOLAR_Q = re.compile(r"\b(solar (oven|cooker|cooking)|cookit|box cooker|panel cooker)\b", re.I)
 SECURITY_Q = re.compile(r"\b(secure a house|home security|against theft|without (an? )?(electric )?alarms?|burglar|break-?ins?|crime prevention|neighborhood watch|night watch)\b", re.I)
+CODE_Q = re.compile(r"\b(python|javascript|typescript|bash|shell script|scripts?|code|coding|program(?:ming)?|functions?|regex|regular expression|sql|json|yaml|html|css|node(?:\.js)?|npm|pip|git|docker|compiler?|syntax|exception|traceback|stack trace|segfault|variables?|loops?|arrays?|dictionar(?:y|ies)|api|rust|golang|java|php|perl|ruby|lua|powershell|awk|sed|grep|crontab|cron job|systemd|makefile|cmake)\b|c\+\+", re.I)
+MED_SRC = ("mdwiki", "medlineplus", "wikipedia_en_medicine", "zimgit-medicine", "irp.fas.org", "medcoe", "nhs.uk",
+           "wwwnc.cdc", "quickguidesformedicine", "libretexts.org_en_med", "medicalsciences.", "wikivet")
+FARM_Q = re.compile(r"\b(garden\w*|grow(ing)?|plant(ing|s)?|seeds?|soil|compost\w*|crops?|harvest\w*|livestock|goats?|chickens?|cows?|cattle|pigs?|"
+                    r"rabbits?|bees?|beekeep\w*|hives?|orchard|fruit trees?|irrigat\w*|fertili[sz]\w*|pests?|weeds?|farm\w*|homestead\w*)\b", re.I)
+FARM_SRC = ("gardening.", "gutenberg_en_lcc-s", "appropedia", "cd3wd", "gardenology", "sustainability.", "zimgit-post-disaster",
+            "lrnselfreliance", "homebrew.")
+MAKE_Q = re.compile(r"\b(forge|blacksmith\w*|weld\w*|metal\w*|cast(ing)?|melt(ing)? (lead|metal)|sinkers?|molds?|moulds?|log cabin|cabin|lathe|woodwork\w*|carv\w*|tann?(ing|ed)? (a )?hides?|leather|"
+                    r"soap|candles?|charcoal|kiln|pottery|clay|bricks?|adobe|cob|lime|mortar|weav\w*|spin(ning)? (wool|yarn)|sew\w*|rope|"
+                    r"build (a|an)|make (a|an|my own|your own|homemade)|homemade|by hand|hand tools?|sharpen\w*|tools?)\b", re.I)
+MAKE_SRC = ("gutenberg_en_lcc-t", "appropedia", "cd3wd", "libretexts.org_en_workforce", "woodworking.", "crafts.", "diy.",
+            "zimgit-post-disaster", "wikiciv", "solar.lowtech")
+SCI_Q = re.compile(r"\b(chemi\w*|reaction|acids?|bases?|ph\b|physics|biolog\w*|bacteria|virus|geolog\w*|rocks?|minerals?|earthquakes?|"
+                   r"tsunami|groundwater|aquifer|weather|climate|astronom\w*|stars?|electricity|voltage|circuit)\b", re.I)
+SCI_SRC = ("chemistry.", "physics.", "biology.", "earthscience.", "libretexts")
+TECH_Q = re.compile(r"\b(computers?|laptop|linux|ubuntu|windows (10|11|pc)|macos|router|network\w*|ethernet|server|raspberry|arduino|"
+                    r"microcontroller|electronics?|resistor|capacitor|transistor|solder\w*|android|usb drive|hard drive|ssd|software|install\w*)\b", re.I)
+POISON_Q = re.compile(r"\b(drank|drunk|swallow\w*|ingest\w*|ate|eaten|got (it )?in (his|her|their|my) eyes?)\b.{0,40}\b(?P<chem>bleach|chlorine|lye|drain cleaner|"
+                      r"antifreeze|gasoline|kerosene|paint thinner|pesticide|weed ?killer|rat poison|pills|medicine|cleaner|detergent|battery|mushroom)", re.I)
+KID_Q = re.compile(r"\b(kids?|child(ren)?|son|daughter|toddler|baby|infant|boy|girl)\b", re.I)
+# (title pattern, question pattern that makes it relevant, factor): results that are usually off-target
+DEMOTE = [
+    (re.compile(r"\bsuicid", re.I), re.compile(r"suicid|kill (my|him|her|them)self|end (my|his|her) life|self[- ]harm", re.I), 0.3),
+    (re.compile(r"alchemical|folklore|in (fiction|popular culture)|^list of", re.I), None, 0.3),
+    (re.compile(r"^(first aid( for soldiers?)?|survival manual|hospital corpsman.*|military dermatology.*)$", re.I), None, 0.6),
+    (re.compile(r"\b(incident|scandal|outbreak|massacre|tragedy|disaster of|crisis)\b|^\d{4} ", re.I), re.compile(r"history|happened|incident|news", re.I), 0.25),
+]
+SANIT_Q = re.compile(r"\b(latrines?|outhouse|toilets?|composting toilet|sanitation|sewage|septic|grey ?water|gray ?water|hand ?washing station|waste disposal)\b", re.I)
+SANIT_SRC = ("zimgit-water", "appropedia", "cd3wd", "zimgit-post-disaster", "sustainability.", "irp.fas.org", "energypedia")
+OUTDOOR_Q = re.compile(r"\b(cross(ing)? (a |the )?(river|stream|creek)|ford(ing)?|shelter|lean-?to|debris hut|bivouac|snares?|traps?|trapping|find (true )?north|navigat\w*|compass|without a compass|"
+                       r"signal(ing)? for rescue|lost in the woods|campfire|fire without matches|friction fire|bow drill|ferro)\b", re.I)
+OUTDOOR_SRC = ("outdoors.", "scoutwiki", "zimgit-post-disaster", "zimgit-knots", "irp.fas.org", "wikibooks")
+EDU_Q = re.compile(r"\b(teach(ing)? (my |our |the )?(kids|children|son|daughter|students?)|homeschool\w*|lesson plans?|curriculum|"
+                   r"learn (to )?read|reading lessons?|arithmetic|multiplication|fractions)\b", re.I)
+EDU_SRC = ("libretexts.org_en_math", "libretexts.org_en_k12", "wikibooks", "gutenberg_en_lcc-l", "phet", "artofproblemsolving", "khanacademy")
 MORALE_Q = re.compile(r"\b(morale|entertainment|no internet|streaming|board games?|card games?|pass the time|storybooks?|children.?s (books|stories)|family (games|stories|reading)|no (tv|television))\b", re.I)
 
 MEDICAL_Q = re.compile(r"\b(bleed\w*|hemorrhag\w*|tourniquet|wounds?|lacerations?|deep cut|cut (my|his|her|their|your) \w+|stab(bed)?|gunshot|"
@@ -300,12 +385,15 @@ MEDICAL_Q = re.compile(r"\b(bleed\w*|hemorrhag\w*|tourniquet|wounds?|lacerations
     r"cpr|resuscitat\w*|heart attack|strokes?|seizures?|unconscious|choking|chok(e|ed)|fractur\w*|broken (bone|arm|leg|rib|wrist|ankle)|"
     r"sprain\w*|splint\w*|concussion|head injury|in shock|electric shock|chest pain|asthma|diabet\w*|insulin|pregnan\w*|childbirth|in labor|"
     r"first aid|symptoms?|medications?|antibiotics?|painkillers?|tetanus|rabies|cardiac|pulse|not breathing|drown\w*|"
+    r"nose ?bleeds?|dislocat\w*|sterili[sz]\w*|autoclave|ticks?|rash\w*|poison (oak|ivy)|stretcher|stitch\w*|sutur\w*|"
     r"signs of|what should i do if (someone|he|she|my))\b", re.I)
 _NOT_MEDICAL = re.compile(r"\b(burn (ban|permit|pile|barrel)s?|burners?|calories?|cd|dvd|firewood|burn(ing)? (wood|trash|brush)|"
                           r"jump ?start|battery|boil water|wi-?fi)\b", re.I)
 
 def is_medical(q):
     """2026-12-06 think: health questions that get Gemma's thinking mode (see ask/app.py medical_thinking)."""
+    if POISON_Q.search(q or ""):
+        return True
     m = MEDICAL_Q.search(q or "")
     if not m:
         return False
@@ -329,6 +417,55 @@ def manual_hits(question, n=3):
                          ORDER BY bm25(pages, 1.0, 1.0) LIMIT ?""", (" OR ".join(f'"{w}"' for w in words), n)).fetchall()
     return [{"src": "pdf", "book": "technical", "name": "technical", "title": t, "page": int(pg),
              "link": f"/technical/{urllib.parse.quote(pth)}#page={pg}", "snippet": " ".join(sn.split())} for z, t, pth, pg, sn in rows]
+
+
+# Optional semantic re-rank. Portable sets EMBED_URL only while a local llama-server is serving
+# Qwen3-Embedding. When EMBED_URL is empty, Ask keeps keyword order immediately: no request, no wait.
+SEM_N = 30
+SEM_TIMEOUT = 6
+SEM_INSTRUCT = "Instruct: Given a question from someone in an emergency or doing a practical task, retrieve passages that answer it\nQuery: "
+EMBED_URL = os.environ.get("LANTERN_EMBED_URL", "")
+EMBED_MODEL = os.environ.get("LANTERN_EMBED_MODEL", "embed")
+LAST_SEM = {"used": False, "ms": 0, "error": ""}
+
+def _embed(texts):
+    if not EMBED_URL:
+        raise RuntimeError("embeddings off")
+    import json as _j, urllib.request as _u
+    body = _j.dumps({"model": EMBED_MODEL, "input": texts}).encode()
+    req = _u.Request(EMBED_URL, body, {"Content-Type": "application/json"})
+    with _u.urlopen(req, timeout=SEM_TIMEOUT) as r:
+        data = _j.load(r)["data"]
+    vecs = [d["embedding"] for d in sorted(data, key=lambda d: d["index"])]
+    out = []
+    for v in vecs:
+        n = sum(x * x for x in v) ** 0.5 or 1.0
+        out.append([x / n for x in v])
+    return out
+
+def semantic_rerank(question, items):
+    """items: list of (score, result) sorted best first. Returns the same list re-ordered by
+    reciprocal-rank fusion of the keyword order and the meaning order (top SEM_N only)."""
+    import time as _t
+    LAST_SEM.update(used=False, ms=0, error="")
+    if not EMBED_URL:
+        return items
+    head, tail = items[:SEM_N], items[SEM_N:]
+    if len(head) < 3:
+        return items
+    t0 = _t.time()
+    try:
+        docs = [(r["title"] + ". " + re.sub(r"<[^>]+>", " ", r.get("snippet") or ""))[:400] for _, r in head]
+        vecs = _embed([SEM_INSTRUCT + question] + docs)
+    except Exception as ex:
+        LAST_SEM.update(error=type(ex).__name__)
+        return items
+    q, dv = vecs[0], vecs[1:]
+    sims = [sum(a * b for a, b in zip(q, d)) for d in dv]
+    sem_rank = {i: r for r, i in enumerate(sorted(range(len(head)), key=lambda i: -sims[i]))}
+    fused = sorted(range(len(head)), key=lambda i: -(1.0 / (20 + i) + 1.0 / (20 + sem_rank[i])))
+    LAST_SEM.update(used=True, ms=int((_t.time() - t0) * 1000))
+    return [head[i] for i in fused] + tail
 
 def search(question, k=8, use_llm=True):
     raw = keywords(question)
@@ -399,6 +536,63 @@ def search(question, k=8, use_llm=True):
                   kiwix_in(("gutenberg_en_lcc-ps",), ["story"], n=20),
                   kiwix_in(("boardgames.",), ["rules", "game"], n=20),
                   kiwix_in(("wikibooks",), ["card", "games"])]
+    if CODE_Q.search(question):   # 2026-12-10 coding: search docs and Q&A sites directly
+        code_src = ("stackoverflow.", "devdocs", "unix.", "askubuntu.", "superuser.", "serverfault.", "codereview.",
+                    "softwareengineering.", "cs.stackexchange", "dba.", "freecodecamp", "raspberrypi.", "arduino.")
+        tech = [w for w in raw if CODE_Q.fullmatch(w)] or raw[:1]
+        rest = [w for w in raw if w not in tech and w not in ("script", "code", "write", "program")]
+        qs = [raw[:5], raw[:3], tech[:1] + rest[:2], tech[:1] + rest[:1], rest[:2]]
+        lists = [[x for x in l if x.get("src") != "pdf"] for l in lists]   # manuals and pamphlets are noise here
+        seen = set()
+        for q in qs:
+            if q and tuple(q) not in seen:
+                seen.add(tuple(q)); lists.append(kiwix_in(code_src, q, n=20))
+        lists.append(kiwix_in(("devdocs",), tech[:1] + rest[:1], n=10))
+    # 2026-12-11 focus: topic routes search the matching shelf directly, so its books can't be crowded out.
+    # Kiwix ANDs words, so each route searches the topic word plus the most specific other word, then the
+    # topic word alone; route results are added twice (a found-twice boost in the scoring below).
+    GENERIC = {"bleeding", "bleed", "pain", "fever", "burn", "burns", "infection", "symptoms", "symptom", "bite", "bites", "sting",
+               "stings", "wound", "wounds", "signs", "medication", "medications", "cut", "first", "aid", "tools", "tool", "make", "build"}
+    def route(rx, src, n=15, twice=True, solo=True):
+        topic = [w for w in raw if w not in GENERIC and (rx.fullmatch(w) or rx.search(w))]
+        if not topic:
+            m = rx.search(question)
+            topic = [w for w in keywords(m.group(0)) if len(w) > 2 and w not in GENERIC] if m else []
+        if not topic:
+            return
+        if not solo and topic[0] not in GENERIC:
+            solo = True
+        others = sorted((w for w in raw if w not in topic), key=len, reverse=True)
+        res = []
+        for q in ([topic[0]] + others[:1], topic[:2]) + (([topic[0]],) if solo or not others else ()):
+            res += kiwix_in(src, q, n=n)
+        lists.extend([res, res] if twice else [res])
+    if is_medical(question):
+        route(MEDICAL_Q, MED_SRC, n=10, twice=False, solo=False)   # the medical PDFs already rank well; just add depth
+    if POISON_Q.search(question):
+        chem = POISON_Q.search(question).group("chem").lower()
+        term = {"pills": "overdose", "medicine": "overdose", "drain cleaner": "caustic", "lye": "caustic", "cleaner": "household",
+                "weed killer": "herbicide", "weedkiller": "herbicide", "rat poison": "rodenticide", "paint thinner": "hydrocarbon"}.get(chem, chem.split()[-1])
+        res = kiwix_in(MED_SRC, ["poisoning", term], n=15) + kiwix_in(MED_SRC, ["poisoning"], n=10) + pdf_search(["poisoning", term])
+        lists.extend([res, res, res])
+    if SANIT_Q.search(question):
+        route(SANIT_Q, SANIT_SRC)
+    if OUTDOOR_Q.search(question):
+        route(OUTDOOR_Q, OUTDOOR_SRC)
+    if EDU_Q.search(question):
+        subj = [w for w in raw if w in ("math", "mathematics", "reading", "writing", "science", "spelling", "history", "arithmetic", "fractions")]
+        res = []
+        for q in ((subj or raw[:1]) + ["children"], subj or raw[:2]):
+            res += kiwix_in(EDU_SRC, q, n=10)
+        lists.extend([res, res])
+    if FARM_Q.search(question):
+        route(FARM_Q, FARM_SRC)
+    if MAKE_Q.search(question):
+        route(MAKE_Q, MAKE_SRC)
+    if SCI_Q.search(question) and not is_medical(question):
+        route(SCI_Q, SCI_SRC, n=10, twice=False)
+    if TECH_Q.search(question) and not CODE_Q.search(question):
+        route(TECH_Q, TECH_SRC)
     kw = raw + [w for w in llm if w not in raw]
     if BOX_Q.search(question) and not repair:
         lists = [manual_hits(question)] * 3 + lists   # weight the manual heavily for questions about the box
@@ -422,8 +616,19 @@ def search(question, k=8, use_llm=True):
         return sum(1 for st in stems if st in t) / max(1, len(stems))
     scored = {k: (v[0] * (1 + 1.0 * overlap(v[1]["title"]) + 0.3 * overlap(v[1].get("snippet", ""))), v[1])
               for k, v in scored.items()}
+    # 2026-12-11 tune: demote results that are usually off-target unless the question is about them
+    edu = bool(EDU_Q.search(question))
+    def demote(r):
+        f = 1.0
+        for trx, qrx, fac in DEMOTE:
+            if trx.search(r["title"] or "") and not (qrx and qrx.search(question)):
+                f *= fac
+        if edu and r.get("name", "").startswith("ready.gov"):
+            f *= 0.4
+        return f
+    scored = {k: (v[0] * demote(v[1]), v[1]) for k, v in scored.items()}
     best, per_doc, per_book, seen_file, seen_title = [], {}, {}, set(), set()
-    for s_, r in sorted(scored.values(), key=lambda x: -x[0]):
+    for s_, r in semantic_rerank(question, sorted(scored.values(), key=lambda x: -x[0])):
         d = (r["src"], canon_title_dedupe(r["title"]))
         if per_doc.get(d, 0) >= (2 if r["src"] == "pdf" else 1): continue
         if per_book.get(r["name"], 0) >= 3: continue

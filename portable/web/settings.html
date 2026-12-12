@@ -31,6 +31,19 @@
     </div>
     <p id="msg" class="small"></p>
   </div>
+  <div class="card">
+    <h2>Offline model</h2>
+    <p>Ask, Chat and Translate use <b>Gemma 4 E4B</b> (8 GB of RAM minimum, 16 GB recommended). <b>Downloads → Add-ons</b> can also fetch Gemma 4 26B-A4B (about 18.2 GB, including its vision projector) and the optional Qwen3-Embedding model. Lantern starts 26B only when this PC reports at least 32 GB of RAM. Choosing 26B here, or having used it on another PC, does not make a smaller PC load it: that PC keeps running E4B, or does not start the AI if E4B is not installed.</p>
+    <p id="aimodel" class="small muted">Loading…</p>
+    <label for="tier"><b>Which model to load</b></label><br>
+    <select id="tier">
+      <option value="auto">Auto: Gemma 4 26B-A4B when this PC has 32 GB and the files are on the drive, otherwise E4B</option>
+      <option value="e4b">Always Gemma 4 E4B</option>
+      <option value="26b">Prefer Gemma 4 26B-A4B, but only on a PC that reports at least 32 GB of RAM</option>
+    </select><br><br>
+    <button class="primary" id="savetier">Save and restart AI</button>
+    <p id="tiernote" class="small"></p>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -57,6 +70,21 @@ $('remove').onclick = async () => {
 $('test').onclick = async () => {
   $('msg').textContent = 'Testing…';
   try { const j = await call('/api/portable/online/test', {}); $('msg').textContent = j.ok ? `✅ Grok (${j.model}) answered: “${j.reply}”` : '❌ ' + j.error; } catch (e) { $('msg').textContent = e.message; }
+};
+function showModel(m) {
+  const bits = [m.label || 'No model selected'];
+  if (m.ram_gb) bits.push(m.ram_gb + ' GB RAM');
+  if (m.embed_name) bits.push('re-ranking: ' + m.embed_name);
+  else bits.push('re-ranking off (no embedding model)');
+  $('aimodel').textContent = bits.join(' · ');
+  $('tier').value = m.pref || 'auto';
+  $('tiernote').textContent = m.note || '';
+}
+call('/api/portable/models').then(showModel).catch(e => $('aimodel').textContent = e.message);
+$('savetier').onclick = async () => {
+  $('tiernote').textContent = 'Saving and restarting the offline AI…';
+  try { showModel(await call('/api/portable/models', { model_tier: $('tier').value })); $('tiernote').textContent = ($('tiernote').textContent ? $('tiernote').textContent + ' ' : '') + 'Saved. The AI is restarting.'; }
+  catch (e) { $('tiernote').textContent = e.message; }
 };
 </script>
 </body>

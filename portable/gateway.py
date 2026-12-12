@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import __version__, downloader, library, paths, winsys
+from . import __version__, chat as chatmod, downloader, library, models, paths, winsys
 
 log = logging.getLogger("lantern.gateway")
 mimetypes.add_type("application/javascript", ".js")
@@ -61,8 +61,10 @@ class Gateway:
             # optional Grok online mode: the key lives in data/settings.json on the drive (never in the zip)
             "LANTERN_SETTINGS_FILE": paths.SETTINGS,
             "LANTERN_GROK_ENV_FILE": "",
+            "LANTERN_CHAT_DIR": os.path.join(paths.TMP, "chat"),
         })
         os.makedirs(os.environ["PREP_BACKUP_DIR"], exist_ok=True)
+        os.makedirs(os.environ["LANTERN_CHAT_DIR"], exist_ok=True)
         cfg = os.environ["LANTERN_ASK_CONFIG"]
         if not os.path.exists(cfg):
             shutil.copy(os.path.join(paths.UPSTREAM, "ask", "ask_config.json"), cfg)
@@ -74,9 +76,14 @@ class Gateway:
         self.ask = _load("lantern_ask_app", os.path.join(paths.UPSTREAM, "ask", "app.py"))
         self.prep = _load("lantern_prep_app", os.path.join(paths.UPSTREAM, "prep", "app.py"))
         self.retrieve = sys.modules["retrieve"]
+        self.ask._avg["chat"] = 90.0
+        self.ask._avg_n["chat"] = 0
+        self.ask._KIND_LABEL["chat"] = "Chat"
+        self.ask.ai_label = lambda: (self.mgr.ai.status().get("label") or "Offline model")
+        chatmod.install(self.ask.app, self.ask.__dict__)
         self.point_at_services()
         mgr.on_change.append(self.point_at_services)
-        self.dl = downloader.Downloader(mgr.library_changed, self._ai_installed, self._routes_installed)
+        self.dl = downloader.Downloader(mgr.library_changed, self._ai_installed, self._routes_installed, self._embed_installed)
         self.api = self._portable_api()
         self.client = None
         self.allowed_hosts = set()
@@ -90,11 +97,25 @@ class Gateway:
         self.ask.MAP_ZIM = library.map_zim()
         self.retrieve.KIWIX = f"{k.url}/library"
         self.retrieve.LLM = f"{a.url}/v1/chat/completions"
+        emb = getattr(self.mgr, "embed", None)
+        if hasattr(self.retrieve, "EMBED_URL"):
+            if emb is not None and emb.state == "running":
+                self.retrieve.EMBED_URL = emb.url.rstrip("/") + "/v1/embeddings"
+                self.retrieve.EMBED_MODEL = "embed"
+            else:
+                # An explicit LANTERN_EMBED_URL is kept. Otherwise Ask stays on keyword search.
+                self.retrieve.EMBED_URL = os.environ.get("LANTERN_EMBED_URL", "") or ""
         try:   # re-read the book list after a download
             books = self.retrieve._book_ids()
             self.retrieve.BOOKS = books
-            self.retrieve.ENG_IDS[:] = [i for i, (_, _, l) in books.items() if l == "eng"]
-            self.retrieve.OTHER_IDS[:] = [i for i, (_, _, l) in books.items() if l != "eng"]
+            skip = tuple(getattr(self.retrieve, "ASK_SKIP", ()))
+            if hasattr(self.retrieve, "classify_ids"):
+                eng, other = self.retrieve.classify_ids(books)
+            else:
+                eng = [i for i, (n, _, lang) in books.items() if lang == "eng" and not (skip and n.startswith(skip))]
+                other = [i for i, (n, _, lang) in books.items() if lang != "eng" and not (skip and n.startswith(skip))]
+            self.retrieve.ENG_IDS[:] = eng
+            self.retrieve.OTHER_IDS[:] = other
             self.retrieve.TITLE2NAME.clear(); self.retrieve.TITLE2NAME.update({t: n for n, t, _ in books.values()})
         except Exception:
             log.exception("refresh books")
@@ -103,6 +124,12 @@ class Gateway:
         a = self.mgr.ai
         a.backend, a.tried = None, set()
         a.state = "off"; a.start()
+
+    def _embed_installed(self):
+        e = self.mgr.embed
+        e.stop()
+        e.state = "off"
+        e.start()
 
     def _routes_installed(self):
         empty = paths.data_path(paths.settings()["places_db"]) + ".empty"
@@ -259,21 +286,68 @@ class Gateway:
             def go():
                 a = next((x for x in downloader.addons_def()["addons"] if x["id"] == aid), None)
                 if not a: raise ValueError("Unknown add-on.")
-                svc = {"ai": gw.mgr.ai, "routes": gw.mgr.routes}.get(a.get("install"))
+                svc = {"ai": gw.mgr.ai, "routes": gw.mgr.routes, "embed": gw.mgr.embed}.get(a.get("install"))
                 if svc: svc.stop()
                 for rel in a.get("remove", a.get("installed_if", [])):
                     p = paths.data_path(rel)
                     if os.path.isdir(p): shutil.rmtree(p)
                     elif os.path.exists(p): os.remove(p)
                 if a.get("install") == "routes": ensure_dbs()
-                if svc: svc.state, svc.detail = "not_installed", svc.not_installed_text()
+                if a.get("install") == "ai":
+                    svc.backend, svc.tried, svc.use_draft = None, set(), True
+                    svc.state = "off"
+                    svc.start()
+                elif a.get("install") == "embed":
+                    svc.state = "off"
+                    svc.start()
+                elif svc:
+                    svc.state, svc.detail = "not_installed", svc.not_installed_text()
                 return {"ok": True}
             return ok(go)
 
         @api.post("/api/dl/rescan")
         def rescan():
             gw.mgr.library_changed(); return {"books": len(library.zim_files())}
+
+        def model_info():
+            info = models.select_ai(paths.settings(), paths.MODELS, winsys.total_ram_bytes())
+            ram = winsys.total_ram_bytes()
+            return {"pref": info["pref"], "tier": info["tier"], "label": info["label"],
+                    "model_name": info["model_name"], "note": info["note"],
+                    "strong_available": info["strong_available"],
+                    "embed_name": os.path.basename(info["embed"]) if info["embed"] else "",
+                    "ram_gb": round(ram / (1024 ** 3), 1) if ram else 0}
+
+        @api.get("/api/portable/models")
+        def models_get():
+            return model_info()
+
+        @api.post("/api/portable/models")
+        async def models_set(request: Request):
+            j = await request.json()
+            if not isinstance(j, dict):
+                return JSONResponse({"error": "Send a JSON object."}, status_code=400)
+            tier = str(j.get("model_tier") or "auto").strip().lower()
+            if tier not in ("auto", "e4b", "26b"):
+                return JSONResponse({"error": "model_tier must be auto, e4b, or 26b."}, status_code=400)
+            paths.save_settings({"model_tier": tier})
+            ai = gw.mgr.ai
+            ai.backend, ai.tried, ai.use_draft = None, set(), True
+            ai.restart()
+            gw.mgr.embed.stop()
+            gw.mgr.embed.state = "off"
+            gw.mgr.embed.start()
+            return model_info()
+
         return api
+
+    def _ai_down_message(self):
+        a = self.mgr.ai
+        if a.state == "not_installed":
+            return a.detail or "The offline AI isn't installed. Open Downloads → Add-ons."
+        if a.state == "starting":
+            return "The AI is still starting. Try again in a minute."
+        return f"The AI isn't running. {a.detail}".strip()
 
     def _online_ok(self):
         """Grok online mode can answer even when the local AI isn't installed or running."""
@@ -309,12 +383,10 @@ class Gateway:
             return await self.prep.app(scope, receive, send)
         if path.startswith(("/api/portable/", "/api/dl/")):
             return await self.api(scope, receive, send)
+        if path == "/api/chat/send" and scope["method"] == "POST" and self.mgr.ai.state != "running":
+            return await self._json(send, 503, {"error": self._ai_down_message()})
         if path in ("/api/ask", "/api/translate") and scope["method"] == "POST" and self.mgr.ai.state != "running" and not self._online_ok():
-            a = self.mgr.ai
-            msg = (a.detail if a.state == "not_installed" else
-                   "The AI is still starting. Try again in a minute." if a.state == "starting" else
-                   f"The AI isn't running. {a.detail}".strip())
-            return await self._json(send, 503, {"error": msg})
+            return await self._json(send, 503, {"error": self._ai_down_message()})
         if path == "/api/mapstyle" and not library.map_zim():
             return await self._json(send, 200, BLANK_STYLE)
         if path.startswith(("/api/", "/captive/")):

@@ -62,6 +62,70 @@ EDITS = {
     ],
 }
 
+def portable_patches(rel, text):
+    """Keep Portable behavior when a newer Lantern tree is copied in.
+
+    These are no-ops when the source doesn't have the matching text, so an older Lantern checkout still syncs.
+    """
+    if rel != "ask/retrieve.py":
+        return text
+    text = text.replace("prepperdisk|", "")
+    text = text.replace(
+        'urlopen(KIWIX + "/catalog/v2/entries?count=-1", timeout=10)',
+        'urlopen(KIWIX + "/catalog/v2/entries?count=-1", timeout=2)',
+    )
+    old_books = "def _book_ids():\n    xml = open(LIBRARY_XML).read()\n"
+    new_books = ("def _book_ids():\n"
+                 "    try:\n"
+                 "        xml = open(LIBRARY_XML, encoding=\"utf-8\").read()\n"
+                 "    except OSError:\n"
+                 "        return {}\n")
+    if old_books in text:
+        text = text.replace(old_books, new_books, 1)
+    old_ids = (
+        'ENG_IDS = [i for i, (n, _, l) in BOOKS.items() if l == "eng" and not n.startswith(ASK_SKIP)]\n'
+        'OTHER_IDS = [i for i, (n, _, l) in BOOKS.items() if l != "eng" and not n.startswith(ASK_SKIP)]\n'
+    )
+    if "def classify_ids(" not in text and old_ids in text:
+        text = text.replace(old_ids, '''def classify_ids(books=None):
+    """English and other book ids for general Ask search. Topic shelves still reach skipped books by name."""
+    books = BOOKS if books is None else books
+    eng, other = [], []
+    for i, (n, _, lang) in books.items():
+        if n.startswith(ASK_SKIP):
+            continue
+        (eng if lang == "eng" else other).append(i)
+    return eng, other
+
+ENG_IDS, OTHER_IDS = classify_ids()
+''', 1)
+    old_req = 'req = _u.Request("http://127.0.0.1:8081/v1/embeddings", body, {"Content-Type": "application/json"})'
+    if old_req in text:
+        if "EMBED_URL = " not in text:
+            text = text.replace(
+                "SEM_TIMEOUT = 6\n",
+                "SEM_TIMEOUT = 6\n"
+                'EMBED_URL = os.environ.get("LANTERN_EMBED_URL", "")  # empty: keyword order, no request\n'
+                'EMBED_MODEL = os.environ.get("LANTERN_EMBED_MODEL", "embed")\n',
+                1,
+            )
+        text = text.replace(old_req, 'req = _u.Request(EMBED_URL, body, {"Content-Type": "application/json"})', 1)
+        text = text.replace('{"model": "embed", "input": texts}', '{"model": EMBED_MODEL, "input": texts}', 1)
+        needle = 'LAST_SEM.update(used=False, ms=0, error="")\n'
+        if "if not EMBED_URL:" not in text and needle in text:
+            text = text.replace(needle, needle + "    if not EMBED_URL:\n        return items\n", 1)
+        head = "def _embed(texts):\n    import json as _j, urllib.request as _u\n"
+        guard = "def _embed(texts):\n    if not EMBED_URL:\n        raise RuntimeError(\"embeddings off\")\n    import json as _j, urllib.request as _u\n"
+        if head in text:
+            text = text.replace(head, guard, 1)
+        old_c = ("# 2026-12-11 semantic re-rank: when the Dell is on, its Qwen3-Embedding model re-orders the top keyword hits\n"
+                 "# by meaning (through llmgate, model \"embed\"). If the Dell is off or slow, the keyword order is kept.\n")
+        new_c = ("# Optional semantic re-rank. LANTERN_EMBED_URL is set only while a local embedding server is running.\n"
+                 "# When it is empty, Ask keeps keyword order immediately (no request and no wait).\n")
+        text = text.replace(old_c, new_c)
+    return text
+
+
 def excluded(rel):
     return any(re.search(p, rel) for p in EXCLUDE)
 
@@ -87,7 +151,7 @@ def main():
             if n != 1:
                 sys.exit(f"sync edit failed in {f}: expected 1 match, found {n}: {old!r}")
             t = t.replace(old, new)
-        (DST / f).write_text(t)
+        (DST / f).write_text(portable_patches(f, t))
     # Places data: OpenStreetMap entries only (drop the owner's hand-added, non-OSM entries and notes).
     sj = DST / "web/supplies/supplies.json"
     d = json.loads(sj.read_text())

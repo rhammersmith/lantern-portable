@@ -67,7 +67,8 @@ URL = run["url"]; HOST = URL.split("//")[1].rstrip("/")
 check("gateway on 127.0.0.1", URL.startswith("http://127.0.0.1:"), URL)
 
 # wait for services to settle
-want = {"library": "running", "ai": "running" if a.expect_ai else "not_installed", "routes": "running" if a.expect_routes else "not_installed"}
+want = {"library": "running", "ai": "running" if a.expect_ai else "not_installed",
+        "embed": "not_installed", "routes": "running" if a.expect_routes else "not_installed"}
 deadline = time.time() + a.timeout
 while time.time() < deadline:
     _, st = js("/api/portable/status")
@@ -78,7 +79,7 @@ while time.time() < deadline:
 for s in st.get("services", []):
     check(f"service {s['name']} is {want[s['name']]}", s["state"] == want[s["name"]], f"{s['state']} {s.get('detail', '')} {s.get('backend') or ''}")
 
-for path, needle in [("/", b"Lantern"), ("/ask.html", b"Ask"), ("/translate", b"Translate"), ("/routes.html", b"Routes"),
+for path, needle in [("/", b"Lantern"), ("/chat.html", b"Research"), ("/ask.html", b"Ask"), ("/translate", b"Translate"), ("/routes.html", b"Routes"),
                      ("/supplies/", b"Places"), ("/prep/", b"Preparedness"), ("/guides/", b"Guides"), ("/california/", b"California"),
                      ("/downloads.html", b"Downloads"), ("/status.html", b"Status"), ("/settings.html", b"Grok"), ("/about.html", b"ODbL"),
                      ("/supplies/supplies.json", b"OpenStreetMap"), ("/library/", b"")]:

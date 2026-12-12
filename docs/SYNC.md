@@ -22,7 +22,11 @@ What the sync does:
 - It rewrites links to the Pi-only map page so they go to Routes.
 - It records the upstream commit in `upstream/UPSTREAM.json`. The Status page shows it.
 
-At run time the gateway (`portable/gateway.py`) loads the upstream apps unchanged, then points their module-level
+At run time the gateway (`portable/gateway.py`) loads the upstream apps, then points their module-level
 settings at the local services' ports. The Pi's own behavior is unaffected because the defaults are its old values.
+
+Chat and Research live in `portable/chat.py` and `portable/research.py` (not under `upstream/`), and the gateway mounts them onto the Ask app. A sync does not delete them. The Linux code-execution sandbox is not ported.
+
+`upstream/ask/retrieve.py` in this repo includes Lantern's topic shelves and optional embedding re-rank. `portable_patches()` in the sync script strips Prepper Disk wording, points the embedding call at `LANTERN_EMBED_URL` (empty means keyword search, with no request), and keeps the shelf filter when a newer Lantern tree still has the older lines. Those patches do nothing when the source text isn't there, so an older checkout still syncs.
 
 Making these paths configurable in Lantern itself would remove the edit list. It's a small, behavior-neutral refactor that can be done upstream later. It wasn't needed for this edition, and the main Lantern repo and the Pi were not changed.
