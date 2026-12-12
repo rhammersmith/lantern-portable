@@ -3,6 +3,7 @@
 v1 prototype. Merges results with reciprocal-rank fusion and per-library weights.
 """
 import concurrent.futures as cf
+import html
 import os, re, sqlite3, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 import json
@@ -108,9 +109,11 @@ def is_listing_page(r):
 
 def weight(name, title="", food=False, howto=False, repair=False, knot=False, foodstore=False,
            radio=False, vehicle=False, homerepair=False, chicken=False, school=False, preg_q=False,
-           goat=False, solar=False, security=False, morale=False, snippet=""):
+           goat=False, solar=False, security=False, morale=False, snippet="", book=""):
     if JUNK.search(title.strip()): return 0.0
     w = next((v for k, v in WEIGHTS.items() if name.startswith(k)), 1.0)
+    if is_lantern(name, book):
+        w = LANTERN_BOOST
     # Pregnancy chapters (especially WTND) must not win on generic words like "months".
     if not preg_q and PREG_PAGE.search((title or "") + " " + (snippet or "")):
         w *= 0.05
@@ -178,6 +181,10 @@ def keywords(q):
             kept.append(w)
     return kept or words
 
+def _xml_attr(value):
+    """library.xml is scanned as text, so "&amp;" would stay escaped and miss the title-to-name map."""
+    return html.unescape(value or "")
+
 def _book_ids():
     try:
         xml = open(LIBRARY_XML, encoding="utf-8").read()
@@ -186,7 +193,7 @@ def _book_ids():
     books = {}
     for m in re.finditer(r"<book ([^>]*)>", xml):
         a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
-        books[a["id"]] = (a.get("name", ""), a.get("title", ""), a.get("language", ""))
+        books[a["id"]] = (_xml_attr(a.get("name", "")), _xml_attr(a.get("title", "")), a.get("language", ""))
     return books
 BOOKS = _book_ids()
 # 2026-12-11 focus: books left out of Ask's general search (fiction, games, computer/IT). They stay in the
@@ -209,6 +216,85 @@ def classify_ids(books=None):
 
 ENG_IDS, OTHER_IDS = classify_ids()
 TITLE2NAME = {t: n for n, t, _ in BOOKS.values()}
+
+# Lantern custom ZIM packs (lantern-*.zim, or a display title "Lantern …"). A title that contains "&"
+# is stored in library.xml as "&amp;"; kiwix-serve returns the decoded title, so the name on a hit can be
+# the display title ("Lantern Radio & Comms") when the exact title-to-name map misses. is_lantern accepts both.
+LANTERN_BOOST = 2.0
+LANTERN_BOOK_CAP = 5
+LANTERN_FILLER = set("""long short longer time times much many often usually typically maximum minimum max min limit limits
+rule rules safety safe precaution precautions guideline guidelines general basic basics important tips tip
+stuck placed place placing put correct properly proper right work works working use used using
+channel channels frequently different difference types type kind kinds amount level levels
+minutes hours days minute hour lb lbs cause causes caused happen happens happened""".split())
+
+def is_lantern(name, book=""):
+    return (name or "").startswith(("lantern-", "Lantern ")) or (book or "").startswith("Lantern ")
+
+def lantern_ids(books=None):
+    """English Lantern pack ids currently in the library. Empty when none are installed."""
+    books = BOOKS if books is None else books
+    return [i for i, (n, title, lang) in books.items()
+            if lang == "eng" and (n.startswith("lantern-") or (title or "").startswith("Lantern "))]
+
+def _stem(w):
+    for suf in ("ing", "ed", "es", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 4:
+            return w[: -len(suf)]
+    return w
+
+def lantern_queries(raw, llm=()):
+    """Filler-stripped Kiwix queries for the Lantern packs, from the full term list down to one specific word.
+
+    Kiwix ANDs every term. Conversational words ("how long", "max limits") stay in the general search and are
+    dropped only here, with light stemming and progressively shorter queries when the strict AND misses.
+    """
+    core = [w for w in dict.fromkeys(list(raw) + list(llm)) if len(w) > 2 and w not in LANTERN_FILLER]
+    if not core:
+        return []
+    core_s = [_stem(w) for w in core]
+    by_len = sorted(range(len(core)), key=lambda i: -len(core[i]))
+    qs, seen = [], set()
+
+    def add(q):
+        t = tuple(q)
+        if q and t not in seen:
+            seen.add(t)
+            qs.append(q)
+
+    add(core[:4])
+    add(core_s[:4])
+    if len(core) > 2:
+        add(core[:3])
+        add(core_s[:3])
+        top2 = sorted(by_len[:2])
+        add([core_s[i] for i in top2])
+    if len(core) > 1:
+        add(core_s[:2])
+    # The one or two most specific terms alone. A second noun can be what keeps the right page out of an AND search.
+    for i in by_len[:2]:
+        if len(core[i]) >= 6:
+            add([core[i]])
+    return qs[:7]
+
+def lantern_lists(raw, llm=()):
+    """Scoped Kiwix searches over only the installed Lantern packs. No calls when none are installed."""
+    ids = lantern_ids()
+    if not ids:
+        return []
+    qs = lantern_queries(raw, llm)
+    if not qs:
+        return []
+
+    def run(q):
+        res = kiwix_search(q, 10, only=ids)
+        if len(q) == 1:      # a lone word is loose: keep only pages whose title actually contains it
+            res = [r for r in res if q[0][:6] in (r.get("title") or "").lower()]
+        return res
+
+    with cf.ThreadPoolExecutor(7) as ex:
+        outs = list(ex.map(run, qs))
+    return [o for o in outs if o]
 
 def kiwix_in(prefixes, kw, n=10):
     """2026-11-28 ask-fixes: search only the named books (e.g. restarters+ifixit for phones)."""
@@ -443,19 +529,70 @@ def _embed(texts):
         out.append([x / n for x in v])
     return out
 
-def semantic_rerank(question, items):
+_LBODY = {}
+
+def _article_url(link):
+    """Article URL on this machine's kiwix-serve. KIWIX includes the library root (for example /library)."""
+    link = (link or "").strip()
+    if link.startswith(("http://", "https://")):
+        return link
+    parts = urllib.parse.urlsplit(KIWIX)
+    origin = urllib.parse.urlunsplit((parts.scheme, parts.netloc, "", "", ""))
+    root = (parts.path or "").rstrip("/")
+    if not link.startswith("/"):
+        link = "/" + link
+    if root and not (link == root or link.startswith(root + "/")):
+        link = root + link
+    return origin + link
+
+def _lantern_body(r):
+    """Kiwix snippets for Lantern chapters are only a few words, so the embedding model reads the article start.
+
+    Cached. Any error falls back to the snippet so reranking still runs.
+    """
+    link = r.get("link") or ""
+    if link in _LBODY:
+        return _LBODY[link]
+    try:
+        with urllib.request.urlopen(_article_url(link), timeout=4) as resp:
+            page = resp.read(60000).decode("utf-8", "replace")
+        page = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", page)
+        page = " ".join(re.sub(r"<[^>]+>", " ", page).split())
+        page = page.split("›")[-1].strip()
+        out = page[:300]
+    except Exception:
+        out = re.sub(r"<[^>]+>", " ", r.get("snippet") or "")
+    if len(_LBODY) > 2000:
+        _LBODY.clear()
+    _LBODY[link] = out
+    return out
+
+def semantic_rerank(question, items, n=None):
     """items: list of (score, result) sorted best first. Returns the same list re-ordered by
-    reciprocal-rank fusion of the keyword order and the meaning order (top SEM_N only)."""
+    reciprocal-rank fusion of the keyword order and the meaning order (top n, default SEM_N)."""
     import time as _t
     LAST_SEM.update(used=False, ms=0, error="")
     if not EMBED_URL:
         return items
-    head, tail = items[:SEM_N], items[SEM_N:]
+    n = n or SEM_N
+    head, tail = items[:n], items[n:]
     if len(head) < 3:
         return items
     t0 = _t.time()
     try:
-        docs = [(r["title"] + ". " + re.sub(r"<[^>]+>", " ", r.get("snippet") or ""))[:400] for _, r in head]
+        lant = [i for i, (_, r) in enumerate(head) if is_lantern(r.get("name", ""), r.get("book", ""))]
+        if lant:
+            with cf.ThreadPoolExecutor(8) as _ex:
+                bodies = dict(zip(lant, _ex.map(lambda i: _lantern_body(head[i][1]), lant)))
+        else:
+            bodies = {}
+        docs = []
+        for i, (_, r) in enumerate(head):
+            if i in bodies:
+                text = bodies[i]
+            else:
+                text = re.sub(r"<[^>]+>", " ", r.get("snippet") or "")
+            docs.append((r["title"] + ". " + text)[:500])
         vecs = _embed([SEM_INSTRUCT + question] + docs)
     except Exception as ex:
         LAST_SEM.update(error=type(ex).__name__)
@@ -463,7 +600,17 @@ def semantic_rerank(question, items):
     q, dv = vecs[0], vecs[1:]
     sims = [sum(a * b for a, b in zip(q, d)) for d in dv]
     sem_rank = {i: r for r, i in enumerate(sorted(range(len(head)), key=lambda i: -sims[i]))}
-    fused = sorted(range(len(head)), key=lambda i: -(1.0 / (20 + i) + 1.0 / (20 + sem_rank[i])))
+    top_sim = max(sims)
+
+    def _fuse(i):
+        f = 1.0 / (20 + i) + 1.0 / (20 + sem_rank[i])
+        # A Lantern page that keyword-matched loosely but is semantically far from the question
+        # must not ride its boosted keyword rank into the answer.
+        if is_lantern(head[i][1].get("name", ""), head[i][1].get("book", "")) and sims[i] < 0.5 * top_sim:
+            f *= 0.5
+        return f
+
+    fused = sorted(range(len(head)), key=lambda i: -_fuse(i))
     LAST_SEM.update(used=True, ms=int((_t.time() - t0) * 1000))
     return [head[i] for i in fused] + tail
 
@@ -485,6 +632,7 @@ def search(question, k=8, use_llm=True):
     if repair and "repair" not in (raw + llm):
         lists.append(kiwix_search((raw + ["repair"])[:6]))
         lists.append(pdf_search((raw + ["repair"])[:6]))
+    lists += lantern_lists(raw, llm)
     knot, foodstore = bool(KNOT_Q.search(question)), bool(FOODSTORE_Q.search(question))
     radio, vehicle = bool(RADIO_Q.search(question)), bool(VEHICLE_Q.search(question))
     homerepair, chicken = bool(HOME_REPAIR_Q.search(question)), bool(CHICKEN_Q.search(question))
@@ -603,7 +751,7 @@ def search(question, k=8, use_llm=True):
             w = weight(r["name"], r["title"], food, howto=howto, repair=repair, knot=knot, foodstore=foodstore,
                        radio=radio, vehicle=vehicle, homerepair=homerepair, chicken=chicken, school=school,
                        preg_q=preg_q, goat=goat, solar=solar, security=security, morale=morale,
-                       snippet=r.get("snippet") or "")
+                       snippet=r.get("snippet") or "", book=r.get("book") or "")
             if w <= 0: continue
             key = (canon_title_dedupe(r["title"]), r.get("page")) if r["src"] == "pdf" else canon_title_dedupe(r["title"])
             s_ = w / (10 + rank)
@@ -627,11 +775,19 @@ def search(question, k=8, use_llm=True):
             f *= 0.4
         return f
     scored = {k: (v[0] * demote(v[1]), v[1]) for k, v in scored.items()}
+    ranked = sorted(scored.values(), key=lambda x: -x[0])
+    # Kiwix's own order is weak for long manual chapters, so Lantern candidates that fell below the
+    # semantic window are pulled into it and the embedding model judges them.
+    extra = [it for it in ranked[SEM_N:] if is_lantern(it[1].get("name", ""), it[1].get("book", ""))][:12]
+    if extra:
+        pulled = {id(it[1]) for it in extra}
+        ranked = ranked[:SEM_N] + extra + [it for it in ranked[SEM_N:] if id(it[1]) not in pulled]
     best, per_doc, per_book, seen_file, seen_title = [], {}, {}, set(), set()
-    for s_, r in semantic_rerank(question, sorted(scored.values(), key=lambda x: -x[0])):
+    for s_, r in semantic_rerank(question, ranked, SEM_N + len(extra)):
         d = (r["src"], canon_title_dedupe(r["title"]))
         if per_doc.get(d, 0) >= (2 if r["src"] == "pdf" else 1): continue
-        if per_book.get(r["name"], 0) >= 3: continue
+        cap = LANTERN_BOOK_CAP if is_lantern(r["name"], r.get("book", "")) else 3
+        if per_book.get(r["name"], 0) >= cap: continue
         ft = (canon_file(r), r.get("page"))
         tp = (canon_title_dedupe(r["title"]), r.get("page"))
         if r["src"] == "pdf" and ft[0] and ft in seen_file: continue
