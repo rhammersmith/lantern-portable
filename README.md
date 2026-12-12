@@ -6,7 +6,7 @@ site with:
 
 - **Library**: offline books (Wikipedia, medical guides, repair manuals and more) from the [Kiwix](https://kiwix.org) catalog, served by `kiwix-serve`.
 - **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover the AI model, the routes pack and the address pack.
-- **Ask and Translate**: Lantern's library-grounded assistant and translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on. **Optional online mode:** add a Grok API key in **Settings**, and Grok writes the answers from the same library sources whenever the PC is online. It falls back to the offline model automatically (see [Online mode (Grok)](#online-mode-grok)).
+- **Ask, Chat and Translate**: Lantern's library-grounded assistant, a multi-turn chat page, and a translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on. **Chat** (`/chat.html`) keeps a conversation in the browser and can attach a photo, PDF, or text file. **Optional online mode:** add a Grok API key in **Settings**, and Grok writes Ask and Translate answers from the same library sources whenever the PC is online. It falls back to the offline model automatically (see [Online mode (Grok)](#online-mode-grok)). Chat itself stays on the offline model.
 - **Routes**: driving, walking and bike directions anywhere in California with [GraphHopper](https://github.com/graphhopper/graphhopper), plus place search and street-address search. These are optional packs.
 - **Preparedness Coach**: a household inventory and prioritized gap lists for outages and disasters, using lists from Ready.gov, CDC and NOAA.
 - **Places**: where to find medicine, water, fuel and tools around the Monterey Bay area, using OpenStreetMap data. **Guides** and **California guides** come from Lantern too.
@@ -36,7 +36,7 @@ No installer and no admin rights are needed. Lantern only listens on this comput
 | | Minimum | Recommended |
 |---|---|---|
 | Windows | 10 or 11, 64-bit (x64) | |
-| RAM | 4 GB (library, routes, Coach) | **8 GB minimum for the AI; 16 GB recommended** |
+| RAM | 4 GB (library, routes, Coach) | **8 GB minimum for the AI; 16 GB recommended.** 32 GB lets Lantern use Gemma 4 26B-A4B when that model is on the drive |
 | Drive | 1 GB for the app; add space for books and add-ons | 64 GB or more, USB 3 |
 | Internet | Only for downloading books and add-ons | |
 
@@ -106,7 +106,7 @@ Everything uses paths relative to `Lantern.exe`. `TEMP` and `TMP` point to `data
 ```json
 {"port": 8470, "open_browser": true, "ai_autostart": true, "ai_backend": "auto",
  "model": "models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf", "mmproj": "models/gemma-4-E4B-it-qat-mmproj-F16.gguf",
- "draft": "models/mtp-gemma-4-E4B-it.gguf", "ctx": 4096, "threads": 0,
+ "draft": "models/mtp-gemma-4-E4B-it.gguf", "model_tier": "auto", "ctx": 4096, "threads": 0,
  "graph": "maps/graph-california", "places_db": "maps/places.db", "addresses_db": "maps/addresses.db",
  "routes_heap": "1g", "free_space_guard_gb": 3}
 ```
@@ -114,6 +114,18 @@ Everything uses paths relative to `Lantern.exe`. `TEMP` and `TMP` point to `data
 Online mode adds `grok_api_key`, `online_mode` (`auto` or `offline`) and `grok_model` (default `grok-4.7`). These are set on the **Settings** page (see below).
 
 `ai_backend` can be `auto`, `cpu` or `vulkan`. If the MTP draft model (used to speed up answers) fails, Lantern restarts the AI without it.
+
+`model_tier` can be `auto` (the default), `e4b`, or `26b`. Auto keeps Gemma 4 E4B. It switches to Gemma 4 26B-A4B only when both `gemma-4-26B-A4B-it*.gguf` and a matching `mmproj` file are in `data\models` and Windows reports at least about 32 GB of RAM (the cutoff is 30 GiB, because a 32 GB PC often reports a little less). On a smaller PC, or when those files are missing, Lantern stays on E4B. You can set this on the Settings page. A `model` path in settings that names some other file (the CI smoke test uses a tiny GGUF this way) is loaded as-is.
+
+### Chat
+
+Open **Chat** on the home page. The conversation is saved in this browser. Attached files are stored in `data\tmp\chat` and deleted after 7 days, or sooner if they add up to more than 2 GB. Photos are sent to the vision projector when that `mmproj` file is installed with the model. **Library** runs one search before the reply. **Research** asks the same local model to search and read a few passages first; if the model isn't running or doesn't call the search tools, Chat uses one library search instead.
+
+The Pi edition can also run Python in a Linux sandbox. That is not part of Lantern Portable, and the Chat page has no Run code control.
+
+### Optional embedding model
+
+Ask ranks library hits with keywords. If you copy a `Qwen3-Embedding-0.6B*.gguf` file into `data\models`, Lantern starts a second, small `llama-server` and re-ranks the top keyword hits by meaning. If that file is not there, Ask does not look for it and does not wait. Restart Lantern (or use Settings → Save and restart AI) after copying the file. This model is not in Downloads; Lantern does not fetch it.
 
 ### Online mode (Grok)
 
@@ -146,7 +158,7 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 - **USB 2 drives are slow**: the AI model loads in a minute or more, and first searches in big books are slow. Use USB 3 and a fast drive.
 - **AI speed**: a typical Ask takes about 20 to 90 seconds on a modern laptop CPU. Under 8 GB of RAM the AI may not start or may swap heavily.
 - **One user**: the site is only reachable from the computer it runs on. That's on purpose: there is no hotspot, no login and no remote admin as on the Pi.
-- **Not from Lantern**: the hotspot, firewall, Tailscale, the admin bot, the PDF full-text index of the Pi's collection, California map tiles (PMTiles), and Lantern's media server are not part of this edition.
+- **Not from Lantern**: the hotspot, firewall, Tailscale, the admin bot, the PDF full-text index of the Pi's collection, California map tiles (PMTiles), Lantern's media server, and the Linux code-execution sandbox are not part of this edition. Chat's Research mode uses the local model instead of a second machine.
 - **Places** covers the Monterey Bay area only, like Lantern's.
 
 ## Development
@@ -154,4 +166,5 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 - `python scripts/sync_from_lantern.py ../Lantern` refreshes `upstream/` from a Lantern checkout. See [docs/SYNC.md](docs/SYNC.md).
 - To run from source on Windows or Linux: `pip install -r requirements.txt`, put runtimes under `runtime/` (`python tools/fetch_runtimes.py --dest .` on Windows), then run `python launcher/lantern.py`.
 - For a smoke test, run `python tools/smoke_test.py --home <drive folder> [--exe <drive folder>\Lantern.exe] [--expect-ai] [--expect-routes] [--online]`.
+- Unit tests: `python -m pytest -q tests` (topic shelves, quick-reference cards, embedding fallback, RAM model tiers, Chat uploads).
 - CI: [build.yml](.github/workflows/build.yml) builds on `windows-latest`. It downloads pinned runtimes and checks their sha256, builds Lantern.exe, zips the drive folder, then unzips it fresh and runs the smoke test with a tiny test ZIM, a tiny GGUF model and an Andorra routing graph built with `build-routes.cmd`. Version tags (`v*`) publish the zip as a release.

@@ -23,5 +23,6 @@ The full license texts ship inside each component's folder where the upstream ar
 
 - **Kiwix ZIM books**: each keeps its own license and attribution, shown in the library.
 - **Gemma 4 E4B (GGUF by Unsloth)**: Apache-2.0. https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF (pinned revision in `addons.json`).
+- **Optional models you copy in yourself** (not downloaded or bundled): Gemma 4 26B-A4B and Qwen3-Embedding-0.6B, both Apache-2.0. Lantern uses them only when the GGUF files are in `data\models`.
 - **OpenStreetMap data** (routes pack, place search, address pack, Places page): © OpenStreetMap contributors, Open Database License 1.0. https://www.openstreetmap.org/copyright
 - **Lantern content** (upstream/): MIT. The Preparedness Coach lists and quick-reference cards quote or paraphrase US Government public-domain sources (Ready.gov/FEMA, CDC, NOAA, NIH/NIAID, USDA FSIS), each cited on the item.

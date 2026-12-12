@@ -23,8 +23,8 @@ const gb = n => (n / 1e9).toFixed(1) + ' GB';
 const NAMES = { running: '✅ Running', starting: '⏳ Starting', not_installed: '➖ Not installed', failed: '❌ Failed', off: '➖ Off', stopped: '➖ Stopped' };
 async function refresh() {
   const s = await (await fetch('/api/portable/status')).json();
-  $('svc').innerHTML = s.services.map(x => `<li><div class="meta"><b>${esc(x.title)}</b><span class="small">${NAMES[x.state] || esc(x.state)}${x.backend ? ' · ' + esc(x.backend.toUpperCase()) + ' build' : ''}${x.port ? ' · port ' + x.port : ''}</span>
-    ${x.detail ? `<div class="small muted">${esc(x.detail)}</div>` : ''}</div>${x.state === 'not_installed' ? '' : `<button class="btn2" data-r="${x.name}">Restart</button>`}</li>`).join('');
+  $('svc').innerHTML = s.services.map(x => `<li><div class="meta"><b>${esc(x.title)}</b><span class="small">${NAMES[x.state] || esc(x.state)}${x.label ? ' · ' + esc(x.label) : ''}${x.backend ? ' · ' + esc(x.backend.toUpperCase()) + ' build' : ''}${x.port ? ' · port ' + x.port : ''}</span>
+    ${x.detail ? `<div class="small muted">${esc(x.detail)}</div>` : ''}</div><button class="btn2" data-r="${x.name}">Restart</button></li>`).join('');
   $('svc').querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; await fetch(`/api/portable/service/${b.dataset.r}/restart`, { method: 'POST' }); refresh(); });
   const ram = s.ram / 1024 ** 3;
   $('sys').innerHTML = `Lantern Portable ${esc(s.version)} (Lantern ${esc(s.upstream)}) · ${s.books} book(s) · ${gb(s.disk.free)} free of ${gb(s.disk.total)} (${esc(s.disk.fs || '?')}) · RAM ${ram.toFixed(0)} GB`

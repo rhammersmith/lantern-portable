@@ -1,7 +1,7 @@
 """Start, watch and stop the local helper programs. Everything listens on 127.0.0.1 only, on ports picked at start."""
 import logging, os, socket, subprocess, threading, time, urllib.request
 
-from . import library, paths, winsys
+from . import library, models, paths, winsys
 
 log = logging.getLogger("lantern.services")
 
@@ -84,6 +84,7 @@ class Service:
                 if http_ok(self.health_url()):
                     self.state, self.detail = "running", ""
                     log.info("%s running on port %d (%.0fs)", self.name, self.port, time.time() - self.started_at)
+                    self.mgr.notify()
                     break
                 if time.time() > deadline:
                     self.detail = "Still starting (taking longer than usual)…"
@@ -94,7 +95,9 @@ class Service:
             log.warning("%s exited with code %s", self.name, rc)
             self.state, self.detail = "failed", f"Stopped unexpectedly (exit code {rc}). See logs/{self.name}.log."
             if self.on_failed():
+                self.mgr.notify()
                 return
+            self.mgr.notify()
         finally:
             logf.close()
 
@@ -111,6 +114,7 @@ class Service:
                     p.kill()
                     try: p.wait(5)
                     except subprocess.TimeoutExpired: pass
+            self.mgr.notify()
 
     def restart(self):
         self.stop(); self.state = "off"; self.start()
@@ -142,9 +146,12 @@ class Llama(Service):
         super().__init__(mgr)
         self.backend, self.use_draft, self.tried = None, True, set()
 
+    def choice(self):
+        return models.select_ai(paths.settings(), paths.MODELS, winsys.total_ram_bytes())
+
     def files(self):
-        s = paths.settings()
-        return paths.data_path(s["model"]), paths.data_path(s.get("mmproj") or ""), paths.data_path(s.get("draft") or "")
+        c = self.choice()
+        return c["model"], c["mmproj"], c["draft"]
 
     def model_installed(self):
         return os.path.exists(self.files()[0])
@@ -166,6 +173,9 @@ class Llama(Service):
         return self.model_installed() and self.backend is not None
 
     def not_installed_text(self):
+        note = self.choice().get("note") or ""
+        if note:
+            return note
         if not self.model_installed():
             return "The AI model isn't installed. Open Downloads → Add-ons (about 5 GB)."
         return "llama-server is missing from runtime/llama."
@@ -207,6 +217,54 @@ class Llama(Service):
     def status(self):
         d = super().status()
         d["backend"] = self.backend
+        try:
+            c = self.choice()
+        except Exception:
+            c = {}
+        d["tier"] = c.get("tier") or ""
+        d["label"] = c.get("label") or ""
+        d["model_name"] = c.get("model_name") or ""
+        if c.get("note") and not d.get("detail"):
+            d["detail"] = c["note"]
+        return d
+
+
+class Embed(Service):
+    """Optional Qwen3-Embedding server for Ask re-ranking. Absent model: no process and no wait."""
+    name, title, start_timeout = "embed", "Ask re-ranking", 120
+
+    def __init__(self, mgr):
+        super().__init__(mgr)
+        self.model_path, self.exe_path, self._ngl = "", "", []
+
+    def installed(self):
+        info = models.select_ai(paths.settings(), paths.MODELS, 0)
+        self.model_path = info.get("embed") or ""
+        cpu = paths.runtime_exe("llama", "cpu", "llama-server")
+        vulkan = paths.runtime_exe("llama", "vulkan", "llama-server")
+        if os.path.exists(cpu):
+            self.exe_path, self._ngl = cpu, []
+        else:
+            self.exe_path, self._ngl = vulkan, ["-ngl", "0"]
+        return bool(self.model_path and os.path.isfile(self.model_path) and os.path.exists(self.exe_path))
+
+    def not_installed_text(self):
+        if not self.model_path:
+            return "Optional. Copy a Qwen3-Embedding-0.6B GGUF into data/models to re-rank Ask. Keyword search is used until then."
+        return "llama-server is missing from runtime/llama."
+
+    def command(self):
+        # --alias embed matches the name Ask sends. --pooling last is what Qwen3-Embedding expects.
+        # The CPU build is preferred so this small model doesn't compete with the main model for the GPU.
+        return [self.exe_path, "-m", self.model_path, "--embeddings", "--host", "127.0.0.1", "--port", str(self.port),
+                "-c", "2048", "-np", "1", "--alias", "embed", "--pooling", "last", *self._ngl]
+
+    def health_url(self):
+        return f"{self.url}/health"
+
+    def status(self):
+        d = super().status()
+        d["label"] = os.path.basename(self.model_path) if self.model_path else ""
         return d
 
 
@@ -252,8 +310,8 @@ class Routes(Service):
 class Manager:
     def __init__(self):
         self.job = winsys.KillOnCloseJob()
-        self.kiwix, self.ai, self.routes = Kiwix(self), Llama(self), Routes(self)
-        self.all = [self.kiwix, self.ai, self.routes]
+        self.kiwix, self.ai, self.embed, self.routes = Kiwix(self), Llama(self), Embed(self), Routes(self)
+        self.all = [self.kiwix, self.ai, self.embed, self.routes]
         self.on_change = []   # callbacks after ports/services change
 
     def by_name(self, name):
@@ -267,6 +325,7 @@ class Manager:
             self.ai.start()
         else:
             self.ai.state, self.ai.detail = "off", "Not started (ai_autostart is off in settings)."
+        self.embed.start()
 
     def library_changed(self):
         """Called after a ZIM was added or removed."""
@@ -275,6 +334,9 @@ class Manager:
             self.kiwix.state = "off"; self.kiwix.start()
         elif not n:
             self.kiwix.stop(); self.kiwix.state, self.kiwix.detail = "not_installed", self.kiwix.not_installed_text()
+        self.notify()
+
+    def notify(self):
         for cb in self.on_change:
             try: cb()
             except Exception: log.exception("on_change")

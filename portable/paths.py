@@ -45,6 +45,7 @@ DEFAULTS = {
     "model": "models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
     "mmproj": "models/gemma-4-E4B-it-qat-mmproj-F16.gguf",
     "draft": "models/mtp-gemma-4-E4B-it.gguf",
+    "model_tier": "auto",          # auto | e4b | 26b  (26b only when RAM and files allow it)
     "ctx": 4096,
     "threads": 0,                 # 0 = llama.cpp default
     "graph": "maps/graph-california",

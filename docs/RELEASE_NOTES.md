@@ -1,5 +1,12 @@
 Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, Preparedness Coach and router that run from a thumb drive. Nothing is installed on the PC.
 
+**New in v0.3.0: Chat, topic shelves, optional re-ranking, RAM-aware models**
+- **Chat** (`/chat.html`) is a multi-turn conversation with the offline model. Attach a photo, PDF, or text file. Photos use the Gemma vision projector when that file is installed. Uploads live in `data\tmp\chat` and are deleted after 7 days.
+- **Ask** uses the newer topic shelves and quick-reference cards, so a question about latrines, farming, or a deep cut searches the matching books directly.
+- **Optional re-ranking:** copy `Qwen3-Embedding-0.6B*.gguf` into `data\models`. If it isn't there, Ask stays on keyword search and does not wait or error.
+- **Model tier:** Gemma 4 E4B remains the default. With `gemma-4-26B-A4B-it*.gguf`, its matching `mmproj`, and about 32 GB of RAM, Settings can load the larger model (Auto does this on its own). Smaller PCs stay on E4B.
+- The Pi's Linux "Run code" sandbox is not included.
+
 **New in v0.2.1: optional Grok online mode** (the v0.2.0 tag build stopped on a flaky download-pause test, so v0.2.1 is the first release with these changes)
 - Open **Settings** on the home page and paste a Grok API key from [console.x.ai](https://console.x.ai/). Whenever the PC is online, Ask and Translate let Grok (default model `grok-4.7`) write the answer from the same library excerpts, with the same `[1]` citations. Photos and voice memos always stay offline.
 - Before each answer, Lantern tries a 3-second connection to the xAI API. With no internet, no first output within 45 s, or any error, it falls back to the offline Gemma model automatically. With a key, Ask works even if the AI add-on isn't installed.
