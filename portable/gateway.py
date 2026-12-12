@@ -83,7 +83,7 @@ class Gateway:
         chatmod.install(self.ask.app, self.ask.__dict__)
         self.point_at_services()
         mgr.on_change.append(self.point_at_services)
-        self.dl = downloader.Downloader(mgr.library_changed, self._ai_installed, self._routes_installed)
+        self.dl = downloader.Downloader(mgr.library_changed, self._ai_installed, self._routes_installed, self._embed_installed)
         self.api = self._portable_api()
         self.client = None
         self.allowed_hosts = set()
@@ -124,6 +124,12 @@ class Gateway:
         a = self.mgr.ai
         a.backend, a.tried = None, set()
         a.state = "off"; a.start()
+
+    def _embed_installed(self):
+        e = self.mgr.embed
+        e.stop()
+        e.state = "off"
+        e.start()
 
     def _routes_installed(self):
         empty = paths.data_path(paths.settings()["places_db"]) + ".empty"
@@ -280,14 +286,22 @@ class Gateway:
             def go():
                 a = next((x for x in downloader.addons_def()["addons"] if x["id"] == aid), None)
                 if not a: raise ValueError("Unknown add-on.")
-                svc = {"ai": gw.mgr.ai, "routes": gw.mgr.routes}.get(a.get("install"))
+                svc = {"ai": gw.mgr.ai, "routes": gw.mgr.routes, "embed": gw.mgr.embed}.get(a.get("install"))
                 if svc: svc.stop()
                 for rel in a.get("remove", a.get("installed_if", [])):
                     p = paths.data_path(rel)
                     if os.path.isdir(p): shutil.rmtree(p)
                     elif os.path.exists(p): os.remove(p)
                 if a.get("install") == "routes": ensure_dbs()
-                if svc: svc.state, svc.detail = "not_installed", svc.not_installed_text()
+                if a.get("install") == "ai":
+                    svc.backend, svc.tried, svc.use_draft = None, set(), True
+                    svc.state = "off"
+                    svc.start()
+                elif a.get("install") == "embed":
+                    svc.state = "off"
+                    svc.start()
+                elif svc:
+                    svc.state, svc.detail = "not_installed", svc.not_installed_text()
                 return {"ok": True}
             return ok(go)
 

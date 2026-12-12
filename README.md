@@ -5,7 +5,7 @@ knowledge box for emergencies. Unzip it onto a USB drive, double-click **Lantern
 site with:
 
 - **Library**: offline books (Wikipedia, medical guides, repair manuals and more) from the [Kiwix](https://kiwix.org) catalog, served by `kiwix-serve`.
-- **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover the AI model, the routes pack and the address pack.
+- **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover the Gemma 4 E4B model, an optional Gemma 4 26B-A4B model (about 18.2 GB, only run on a PC with 32 GB of RAM), an optional embedding model for Ask, the routes pack and the address pack.
 - **Ask, Chat and Translate**: Lantern's library-grounded assistant, a multi-turn chat page, and a translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on. **Chat** (`/chat.html`) keeps a conversation in the browser and can attach a photo, PDF, or text file. **Optional online mode:** add a Grok API key in **Settings**, and Grok writes Ask and Translate answers from the same library sources whenever the PC is online. It falls back to the offline model automatically (see [Online mode (Grok)](#online-mode-grok)). Chat itself stays on the offline model.
 - **Routes**: driving, walking and bike directions anywhere in California with [GraphHopper](https://github.com/graphhopper/graphhopper), plus place search and street-address search. These are optional packs.
 - **Preparedness Coach**: a household inventory and prioritized gap lists for outages and disasters, using lists from Ready.gov, CDC and NOAA.
@@ -55,7 +55,7 @@ Use **exFAT**, not FAT32. FAT32 can't hold files over 4 GB, and the AI model (4.
 5. Open **Downloads**:
    - **Recommended** has a starter set of emergency books, the same kind Lantern carries.
    - **Browse catalog** searches the whole Kiwix catalog, which has about 3,000 books.
-   - **Add-ons** has the AI model (about 5.3 GB), the California routes pack (682 MB download, 1.3 GB installed) and the address pack (53 MB download, 179 MB installed).
+   - **Add-ons** has the AI model (Gemma 4 E4B, about 5.3 GB), an optional Gemma 4 26B-A4B model (about 18.2 GB; Lantern runs it only on a PC that reports at least 32 GB of RAM), an optional Qwen3-Embedding model (about 639 MB), the California routes pack (682 MB download, 1.3 GB installed) and the address pack (53 MB download, 179 MB installed). A download that would drop the drive below the free-space reserve is refused.
 6. Quit from the tray icon. Lantern stops all its helper programs. Windows also stops them if Lantern.exe itself is killed, because they run in a job object.
 
 Running Lantern.exe a second time just opens the browser to the copy that's already running. Only one copy runs per folder.
@@ -115,7 +115,7 @@ Online mode adds `grok_api_key`, `online_mode` (`auto` or `offline`) and `grok_m
 
 `ai_backend` can be `auto`, `cpu` or `vulkan`. If the MTP draft model (used to speed up answers) fails, Lantern restarts the AI without it.
 
-`model_tier` can be `auto` (the default), `e4b`, or `26b`. Auto keeps Gemma 4 E4B. It switches to Gemma 4 26B-A4B only when both `gemma-4-26B-A4B-it*.gguf` and a matching `mmproj` file are in `data\models` and Windows reports at least about 32 GB of RAM (the cutoff is 30 GiB, because a 32 GB PC often reports a little less). On a smaller PC, or when those files are missing, Lantern stays on E4B. You can set this on the Settings page. A `model` path in settings that names some other file (the CI smoke test uses a tiny GGUF this way) is loaded as-is.
+`model_tier` can be `auto` (the default), `e4b`, or `26b`. Auto keeps Gemma 4 E4B. It switches to Gemma 4 26B-A4B only when both `gemma-4-26B-A4B-it*.gguf` and a matching `mmproj` file are in `data\models` and Windows reports at least about 32 GB of RAM (the cutoff is 30 GiB, because a 32 GB PC often reports a little less). On a smaller PC, Lantern does not start 26B at all, even if Settings says 26B or the model path in `settings.json` names that file. It uses E4B when that model is on the drive, and otherwise leaves the AI off with a note. A `model` path that names some other file (the CI smoke test uses a tiny GGUF this way) is loaded as-is.
 
 ### Chat
 
@@ -125,7 +125,7 @@ The Pi edition can also run Python in a Linux sandbox. That is not part of Lante
 
 ### Optional embedding model
 
-Ask ranks library hits with keywords. If you copy a `Qwen3-Embedding-0.6B*.gguf` file into `data\models`, Lantern starts a second, small `llama-server` and re-ranks the top keyword hits by meaning. If that file is not there, Ask does not look for it and does not wait. Restart Lantern (or use Settings → Save and restart AI) after copying the file. This model is not in Downloads; Lantern does not fetch it.
+Ask ranks library hits with keywords. **Downloads → Add-ons** can fetch `Qwen3-Embedding-0.6B-Q8_0.gguf` (or you can copy any `Qwen3-Embedding-0.6B*.gguf` into `data\models`). Lantern then starts a second, small `llama-server` and re-ranks the top keyword hits by meaning. If that file is not there, Ask does not look for it and does not wait.
 
 ### Online mode (Grok)
 

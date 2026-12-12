@@ -73,8 +73,41 @@ def test_26b_only_and_small_ram_does_not_load_it(tmp_path):
     touch(tmp_path, "mmproj-gemma-4-26B-A4B-it-f16.gguf")
     info = select_ai({"model_tier": "auto"}, str(tmp_path), 16 * GB)
     assert info["tier"] == ""
-    assert "32 GB" in info["note"]
-    assert not os.path.exists(info["model"]) or info["model_name"] != "gemma-4-26B-A4B-it-Q4_K_M.gguf"
+    assert "did not start" in info["note"]
+    assert "26B" not in info["model_name"]
+    assert not os.path.exists(info["model"])
+
+
+def test_saved_26b_choice_falls_back_on_a_small_pc(tmp_path):
+    """A 26B selection made on a big PC must not launch that file after the drive moves."""
+    e4b = "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"
+    big = "gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf"
+    touch(tmp_path, e4b)
+    touch(tmp_path, "gemma-4-E4B-it-qat-mmproj-F16.gguf")
+    touch(tmp_path, big)
+    touch(tmp_path, "gemma-4-26B-A4B-it-mmproj-F16.gguf")
+    settings = {"model_tier": "26b", "model": "models/" + big, "mmproj": "models/gemma-4-26B-A4B-it-mmproj-F16.gguf"}
+    low = select_ai(settings, str(tmp_path), STRONG_RAM_BYTES - 1)
+    assert low["tier"] == "e4b"
+    assert low["model_name"] == e4b
+    assert "26B" not in os.path.basename(low["model"])
+    assert "26b" not in os.path.basename(low["mmproj"]).lower()
+    assert "under 32 GB" in low["note"]
+    high = select_ai(settings, str(tmp_path), STRONG_RAM_BYTES)
+    assert high["tier"] == "26b"
+    assert high["model_name"] == big
+
+
+def test_settings_path_to_26b_alone_is_not_started_under_30gib(tmp_path):
+    big = "gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf"
+    touch(tmp_path, big)
+    touch(tmp_path, "gemma-4-26B-A4B-it-mmproj-F16.gguf")
+    settings = {"model_tier": "26b", "model": "models/" + big, "mmproj": "models/gemma-4-26B-A4B-it-mmproj-F16.gguf"}
+    info = select_ai(settings, str(tmp_path), 8 * GB)
+    assert info["tier"] == ""
+    assert not os.path.exists(info["model"])
+    assert "26B" not in info["model_name"]
+    assert info["mmproj"] == ""
 
 
 def test_custom_settings_model_is_kept(tmp_path):

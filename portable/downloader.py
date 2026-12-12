@@ -159,10 +159,11 @@ class Cancelled(Exception):
 
 
 class Downloader:
-    def __init__(self, on_library_change, on_ai_installed, on_routes_installed):
+    def __init__(self, on_library_change, on_ai_installed, on_routes_installed, on_embed_installed=None):
         self.jobs, self.q, self.lock = [], [], threading.Lock()
         self.wake = threading.Event()
-        self.hooks = {"library": on_library_change, "ai": on_ai_installed, "routes": on_routes_installed}
+        self.hooks = {"library": on_library_change, "ai": on_ai_installed, "routes": on_routes_installed,
+                      "embed": on_embed_installed}
         self.state_file = os.path.join(paths.DATA, "downloads.json")
         self._load()
         threading.Thread(target=self._worker, daemon=True, name="downloader").start()

@@ -67,6 +67,51 @@ def _join(models_dir, name):
     return os.path.join(models_dir, name) if name else ""
 
 
+def _is_26b_choice(info):
+    name = os.path.basename(info.get("model") or "")
+    return info.get("tier") == "26b" or bool(_B26.match(name))
+
+
+def _ram_guard(info, models_dir, ram_bytes, found):
+    """Never hand llama-server a 26B file unless this PC reports at least 30 GiB.
+
+    A saved "26b" choice, or a settings path that names the 26B file, does not override this.
+    """
+    if (ram_bytes or 0) >= STRONG_RAM_BYTES or not _is_26b_choice(info):
+        return info
+    embed = info.get("embed") or ""
+    pref = info.get("pref")
+    if found.get("e4b"):
+        return {
+            "tier": "e4b",
+            "model": _join(models_dir, found["e4b"]),
+            "mmproj": _join(models_dir, found["e4b_mmproj"]),
+            "draft": _join(models_dir, found["e4b_draft"]),
+            "embed": embed,
+            "model_name": found["e4b"],
+            "label": "Gemma 4 E4B",
+            "note": ("This PC reports under 32 GB of RAM, so Lantern is running Gemma 4 E4B. "
+                     "Gemma 4 26B-A4B stays on the drive and is used only on a PC with enough RAM."),
+            "strong_available": False,
+            "found": found,
+            "pref": pref,
+        }
+    return {
+        "tier": "",
+        "model": _join(models_dir, DEFAULT_E4B_NAME),
+        "mmproj": "",
+        "draft": "",
+        "embed": embed,
+        "model_name": DEFAULT_E4B_NAME,
+        "label": "Gemma 4 E4B",
+        "note": ("This PC reports under 32 GB of RAM, so Lantern did not start Gemma 4 26B-A4B. "
+                 "Install Gemma 4 E4B from Downloads, or use a PC with 32 GB of RAM."),
+        "strong_available": False,
+        "found": found,
+        "pref": pref,
+    }
+
+
 def _existing(models_dir, rel_or_abs):
     if not rel_or_abs:
         return ""
@@ -103,7 +148,7 @@ def select_ai(settings, models_dir, ram_bytes, default_model=DEFAULT_E4B_REL):
     note = ""
 
     if custom and pref == "auto":
-        return {
+        return _ram_guard({
             "tier": "custom",
             "model": custom,
             "mmproj": _existing(models_dir, settings.get("mmproj") or ""),
@@ -115,7 +160,7 @@ def select_ai(settings, models_dir, ram_bytes, default_model=DEFAULT_E4B_REL):
             "strong_available": strong,
             "found": found,
             "pref": pref,
-        }
+        }, models_dir, ram_bytes, found)
 
     tier = ""
     if pref == "26b" and strong:
@@ -128,14 +173,16 @@ def select_ai(settings, models_dir, ram_bytes, default_model=DEFAULT_E4B_REL):
     elif found["e4b"]:
         tier = "e4b"
         if found["26b"] and (ram_bytes or 0) < STRONG_RAM_BYTES:
-            note = "Gemma 4 26B-A4B is on the drive. Staying on Gemma 4 E4B because this PC has under 32 GB of RAM."
+            note = ("This PC reports under 32 GB of RAM, so Lantern is running Gemma 4 E4B. "
+                    "Gemma 4 26B-A4B stays on the drive and is used only on a PC with enough RAM.")
         elif found["26b"] and not found["26b_mmproj"]:
             note = "Gemma 4 26B-A4B is on the drive but its matching mmproj file is missing, so Lantern is staying on Gemma 4 E4B."
         elif configured_missing:
             note = f"{base} isn't on this drive, so Lantern is using Gemma 4 E4B."
     elif found["26b"] and not strong:
         if (ram_bytes or 0) < STRONG_RAM_BYTES:
-            note = "Gemma 4 26B-A4B is on this drive. It needs at least 32 GB of RAM, so Lantern did not load it. Install Gemma 4 E4B from Downloads."
+            note = ("This PC reports under 32 GB of RAM, so Lantern did not start Gemma 4 26B-A4B. "
+                    "Install Gemma 4 E4B from Downloads, or use a PC with 32 GB of RAM.")
         elif not found["26b_mmproj"]:
             note = "Gemma 4 26B-A4B is on this drive but its matching mmproj file is missing, so Lantern did not load it."
 
@@ -147,7 +194,7 @@ def select_ai(settings, models_dir, ram_bytes, default_model=DEFAULT_E4B_REL):
         fallback = base or os.path.basename(str(default_model).replace("\\", "/"))
         mm_name = os.path.basename(str(settings.get("mmproj") or "").replace("\\", "/"))
         draft_name = os.path.basename(str(settings.get("draft") or "").replace("\\", "/"))
-        return {
+        return _ram_guard({
             "tier": "",
             "model": _join(models_dir, fallback),
             "mmproj": _join(models_dir, mm_name),
@@ -159,9 +206,9 @@ def select_ai(settings, models_dir, ram_bytes, default_model=DEFAULT_E4B_REL):
             "strong_available": False,
             "found": found,
             "pref": pref,
-        }
+        }, models_dir, ram_bytes, found)
 
-    return {
+    return _ram_guard({
         "tier": tier,
         "model": _join(models_dir, model),
         "mmproj": _join(models_dir, mm),
@@ -173,4 +220,4 @@ def select_ai(settings, models_dir, ram_bytes, default_model=DEFAULT_E4B_REL):
         "strong_available": strong,
         "found": found,
         "pref": pref,
-    }
+    }, models_dir, ram_bytes, found)

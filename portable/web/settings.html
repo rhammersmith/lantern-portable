@@ -33,13 +33,13 @@
   </div>
   <div class="card">
     <h2>Offline model</h2>
-    <p>Ask, Chat and Translate use <b>Gemma 4 E4B</b> (8 GB of RAM minimum, 16 GB recommended). If you copy <code>gemma-4-26B-A4B-it….gguf</code> and a matching <code>mmproj</code> file into <code>data\models</code>, and this PC has at least 32 GB of RAM, Lantern can use that stronger model instead. Copy <code>Qwen3-Embedding-0.6B….gguf</code> into the same folder to let Ask re-rank results by meaning. With no embedding file, Ask stays on keyword search and does not wait on one.</p>
+    <p>Ask, Chat and Translate use <b>Gemma 4 E4B</b> (8 GB of RAM minimum, 16 GB recommended). <b>Downloads → Add-ons</b> can also fetch Gemma 4 26B-A4B (about 18.2 GB, including its vision projector) and the optional Qwen3-Embedding model. Lantern starts 26B only when this PC reports at least 32 GB of RAM. Choosing 26B here, or having used it on another PC, does not make a smaller PC load it: that PC keeps running E4B, or does not start the AI if E4B is not installed.</p>
     <p id="aimodel" class="small muted">Loading…</p>
     <label for="tier"><b>Which model to load</b></label><br>
     <select id="tier">
       <option value="auto">Auto: Gemma 4 26B-A4B when this PC has 32 GB and the files are on the drive, otherwise E4B</option>
       <option value="e4b">Always Gemma 4 E4B</option>
-      <option value="26b">Gemma 4 26B-A4B when the files and RAM allow it</option>
+      <option value="26b">Prefer Gemma 4 26B-A4B, but only on a PC that reports at least 32 GB of RAM</option>
     </select><br><br>
     <button class="primary" id="savetier">Save and restart AI</button>
     <p id="tiernote" class="small"></p>

@@ -4,7 +4,7 @@ Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, P
 - **Chat** (`/chat.html`) is a multi-turn conversation with the offline model. Attach a photo, PDF, or text file. Photos use the Gemma vision projector when that file is installed. Uploads live in `data\tmp\chat` and are deleted after 7 days.
 - **Ask** uses the newer topic shelves and quick-reference cards, so a question about latrines, farming, or a deep cut searches the matching books directly.
 - **Optional re-ranking:** copy `Qwen3-Embedding-0.6B*.gguf` into `data\models`. If it isn't there, Ask stays on keyword search and does not wait or error.
-- **Model tier:** Gemma 4 E4B remains the default. With `gemma-4-26B-A4B-it*.gguf`, its matching `mmproj`, and about 32 GB of RAM, Settings can load the larger model (Auto does this on its own). Smaller PCs stay on E4B.
+- **Model tier:** Gemma 4 E4B remains the default. **Downloads → Add-ons** can fetch Gemma 4 26B-A4B (`gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf` plus its vision projector, about 18.2 GB) and optional Qwen3-Embedding-0.6B. Lantern starts 26B only when the PC reports at least about 32 GB of RAM. A smaller PC never launches that file, even if 26B was selected on another computer; it uses E4B, or leaves the AI off if E4B is not installed. The download is refused when the drive would fall below the free-space reserve.
 - The Pi's Linux "Run code" sandbox is not included.
 
 **New in v0.2.1: optional Grok online mode** (the v0.2.0 tag build stopped on a flaky download-pause test, so v0.2.1 is the first release with these changes)

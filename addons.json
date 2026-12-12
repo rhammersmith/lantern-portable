@@ -26,6 +26,47 @@
       ]
     },
     {
+      "id": "ai-gemma4-26b",
+      "kind": "ai",
+      "install": "ai",
+      "title": "AI model: Gemma 4 26B-A4B (optional, needs 32 GB RAM)",
+      "summary": "Optional stronger model: Gemma 4 26B-A4B instruction-tuned, Unsloth UD-Q4_K_XL (about 17 GB) plus its F16 vision projector (about 1.2 GB). The download is about 18.2 GB. Lantern starts this model only when this PC reports at least 32 GB of RAM. On a smaller PC the files stay on the drive and Gemma 4 E4B is used instead, so downloading it here will not make this PC load 26B.",
+      "size_hint": 18204039360,
+      "license": "Apache-2.0 (Gemma 4)",
+      "license_url": "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF",
+      "source": "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF",
+      "attribution": "Gemma 4 by Google DeepMind; GGUF conversion by Unsloth.",
+      "installed_if": ["models/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf"],
+      "remove": ["models/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf", "models/gemma-4-26B-A4B-it-mmproj-F16.gguf"],
+      "files": [
+        {"url": "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf",
+         "dest": "models/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf", "size": 17010980576,
+         "sha256": "ef728c8e0c337fd1067b947af006e38a9ef2419e56feced4fd29b4bf0636e30c"},
+        {"url": "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/c099eb48e663fd284577b04978a94ffccb261841/mmproj-F16.gguf",
+         "dest": "models/gemma-4-26B-A4B-it-mmproj-F16.gguf", "size": 1193058784,
+         "sha256": "418a6d8723067cd712235facbbc5cba6c8fbbd413fc1292d2aace5a027d5a42f"}
+      ]
+    },
+    {
+      "id": "ai-qwen3-embedding-0.6b",
+      "kind": "ai",
+      "install": "embed",
+      "title": "Ask re-ranking: Qwen3-Embedding-0.6B (optional)",
+      "summary": "Optional. Re-ranks Ask's keyword hits by meaning (Qwen3-Embedding-0.6B, Q8_0, about 639 MB). If this file is not installed, Ask stays on keyword search and does not wait.",
+      "size_hint": 639150592,
+      "license": "Apache-2.0 (Qwen3-Embedding)",
+      "license_url": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "source": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "attribution": "Qwen3-Embedding by Alibaba Cloud, Qwen team.",
+      "installed_if": ["models/Qwen3-Embedding-0.6B-Q8_0.gguf"],
+      "remove": ["models/Qwen3-Embedding-0.6B-Q8_0.gguf"],
+      "files": [
+        {"url": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/370f27d7550e0def9b39c1f16d3fbaa13aa67728/Qwen3-Embedding-0.6B-Q8_0.gguf",
+         "dest": "models/Qwen3-Embedding-0.6B-Q8_0.gguf", "size": 639150592,
+         "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"}
+      ]
+    },
+    {
       "id": "routes-california",
       "kind": "pack",
       "install": "routes",
