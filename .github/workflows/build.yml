@@ -51,6 +51,20 @@ jobs:
           Get-ChildItem dist/Lantern | Format-Table Name, Length
           "{0:N0} MB" -f ((Get-ChildItem dist/Lantern -Recurse | Measure-Object Length -Sum).Sum / 1MB)
 
+      # The core library is about 138 MB. Pull-request and main builds skip it so they stay fast.
+      # tools/bundle_core_library.py and tests/test_core_library.py cover the manifest, the zip
+      # checksum, and extraction. Release tags and manual runs put the 12 ZIMs in data\zims.
+      - name: Cache the core library zip
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        uses: actions/cache@v4
+        with:
+          path: .library-cache
+          key: core-library-${{ hashFiles('lantern_core_library.json') }}
+
+      - name: Bundle the core library into data\zims
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: python tools/bundle_core_library.py --dest dist/Lantern --cache .library-cache
+
       - name: Zip
         shell: pwsh
         run: |

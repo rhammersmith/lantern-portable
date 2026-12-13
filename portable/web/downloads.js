@@ -20,6 +20,7 @@ async function loadSpace() {
     if (/^(fat32|fat|vfat|msdos)$/i.test(fs)) warn = ' <b class="err">This drive is FAT32: files over 4 GB (the AI model, big books) can\'t be saved. Reformat as exFAT.</b>';
     $('space').innerHTML = `<b>${gb(FREE)}</b> free on this drive (${esc(fs)}). Lantern always keeps ${Math.round(GUARD / 1024 ** 3)} GB free.${warn}`;
   } catch (e) { $('space').textContent = 'Could not read free space.'; }
+  if ($('core-list')) loadCore(true);
 }
 function fits(size) { return !size || FREE - size >= GUARD; }
 
@@ -40,7 +41,79 @@ function wireDownloads(root) {
 }
 
 let recLoaded = false;
+let coreLoaded = false;
+let coreStatus = {};
+
+function coreRow(p) {
+  const st = coreStatus[p.filename];
+  const bad = st && !st.ok;
+  const can = fits(p.size);
+  let btn;
+  if (p.installed && !bad) btn = '<button disabled>Installed</button>';
+  else {
+    const label = bad ? 'Download again' : `Download ${gb(p.size)}`;
+    const replace = bad ? ' data-replace="1"' : '';
+    btn = `<button class="primary" data-core="${esc(p.filename)}"${replace} ${can ? '' : 'disabled title="Not enough free space"'}>${label}</button>`;
+  }
+  const flag = bad ? ` · <span class="err">${esc(st.status === 'mismatch' ? 'checksum does not match' : st.status)}</span>` : '';
+  return `<li><div class="meta"><b>${esc(p.title)}</b><span class="small">${esc(p.description)}</span>
+    <div class="small muted">${esc(p.category)} · ${esc(p.filename)} · SHA-256 ${esc((p.sha256 || '').slice(0, 12))}…${flag}${can || p.installed ? '' : ' · <span class="err">not enough space</span>'}</div></div>${btn}</li>`;
+}
+
+function wireCore(root) {
+  root.querySelectorAll('button[data-core]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Adding…';
+    try {
+      await post('/api/dl/zim', { file: b.dataset.core, replace: b.dataset.replace === '1' });
+      b.textContent = 'Queued ✓';
+      loadJobs();
+    } catch (e) { b.textContent = 'Error'; alert(e.message); b.disabled = false; }
+  });
+}
+
+async function loadCore(force) {
+  if (coreLoaded && !force) return;
+  try {
+    const d = await J('/api/dl/core-library');
+    coreLoaded = true;
+    const missing = (d.packs || []).filter(p => !p.installed).length;
+    $('core-count').textContent = d.ready ? '· installed' : `· ${d.installed || 0} of ${d.total || 0}`;
+    $('core-blurb').textContent = `${d.summary || ''} ${d.license || ''}`.trim();
+    const all = $('core-all');
+    all.classList.toggle('hidden', missing === 0);
+    all.textContent = missing ? `Download ${missing} missing` : 'Download missing packs';
+    $('core-list').innerHTML = (d.packs || []).map(coreRow).join('') || '<li class="muted">No core library packs in this build.</li>';
+    wireCore($('core-list'));
+  } catch (e) {
+    $('core-blurb').textContent = e.message;
+    coreLoaded = false;
+  }
+}
+
+$('core-all').onclick = async () => {
+  const b = $('core-all');
+  b.disabled = true; b.textContent = 'Adding…';
+  try { await post('/api/dl/core-library/missing'); b.textContent = 'Queued ✓'; loadJobs(); }
+  catch (e) { alert(e.message); b.disabled = false; loadCore(true); }
+};
+$('core-verify').onclick = async () => {
+  const b = $('core-verify');
+  b.disabled = true; b.textContent = 'Checking…';
+  $('core-verify-msg').textContent = 'Checking each file against the library-2026-12 checksums…';
+  try {
+    const d = await post('/api/dl/core-library/verify');
+    coreStatus = Object.fromEntries((d.packs || []).map(p => [p.filename, p]));
+    const bad = (d.packs || []).filter(p => !p.ok);
+    $('core-verify-msg').textContent = bad.length
+      ? bad.map(p => `${p.title || p.filename}: ${p.status}`).join(' · ')
+      : `All ${(d.packs || []).length} packs match.`;
+    await loadCore(true);
+  } catch (e) { $('core-verify-msg').textContent = e.message; }
+  b.disabled = false; b.textContent = 'Verify SHA-256';
+};
+
 async function loadRec() {
+  loadCore(false);
   if (recLoaded) return; recLoaded = true;
   try {
     const rec = await J('/api/dl/recommended');
@@ -123,6 +196,6 @@ async function loadJobs() {
     try { await post(`/api/dl/jobs/${b.dataset.j}/${b.dataset.a}`); } catch (e) { alert(e.message); }
     loadJobs();
   });
-  if (jobs.some(j => j.state === 'done')) loadSpace();
+  if (jobs.some(j => j.state === 'done')) { loadSpace(); loadCore(true); }
 }
 loadSpace(); loadRec(); loadJobs(); setInterval(loadJobs, 2000);

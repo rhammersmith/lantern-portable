@@ -1,0 +1,112 @@
+{
+  "id": "library-2026-12",
+  "tag": "library-2026-12",
+  "title": "Core library",
+  "summary": "Twelve native Lantern reference packs. The Windows release zip includes them in data\\zims. This GitHub release is how to download or check them again.",
+  "license": "US federal public domain and Distribution Statement A. Each file includes NOTICE.html.",
+  "release_url": "https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12",
+  "base_url": "https://github.com/rhammersmith/lantern-portable/releases/download/library-2026-12/",
+  "bundle": {
+    "filename": "lantern-core-library-2026-12.zip",
+    "size": 137940378,
+    "sha256": "653b0f683dcf612182dab670b9f5cc2c81a6568e2127d79e93efcbaddb44fba2"
+  },
+  "zims": [
+    {
+      "filename": "lantern-disaster-playbooks_en_2026-12.zim",
+      "title": "Disaster playbooks",
+      "category": "Preparedness",
+      "description": "Federal disaster-response playbooks: what to do, in order, when help is delayed.",
+      "size": 2608746,
+      "sha256": "da2126c05ba5a8f1a77397701dafbfdf2416dbb770fb17b119d36bcd197b8790"
+    },
+    {
+      "filename": "lantern-electronics-repair_en_2026-12.zim",
+      "title": "Electronics repair",
+      "category": "Repair",
+      "description": "Repair references for household electronics and the tools those jobs use.",
+      "size": 21637054,
+      "sha256": "9b1ee7fb35dec9087671de511997f010e5098709c425b728e53e5093fa559b62"
+    },
+    {
+      "filename": "lantern-emergency-medicine_en_2026-12.zim",
+      "title": "Emergency medicine",
+      "category": "Medicine",
+      "description": "Emergency and field medicine references for when a clinic is out of reach.",
+      "size": 4184646,
+      "sha256": "d865ec44ca866af6b882021623ecc2c974d93059aaba24fd0eb4efa983874fac"
+    },
+    {
+      "filename": "lantern-food-preservation_en_2026-12.zim",
+      "title": "Food preservation",
+      "category": "Food",
+      "description": "Canning, drying, and storage references for keeping food without a store.",
+      "size": 14131661,
+      "sha256": "d58331d526f0d58d16cca289fbac20b6440ca91da85d6b1670481d91918675fb"
+    },
+    {
+      "filename": "lantern-home-shop-repair_en_2026-12.zim",
+      "title": "Home and shop repair",
+      "category": "Repair",
+      "description": "Home and workshop repair references for tools, buildings, and everyday fixes.",
+      "size": 25709967,
+      "sha256": "3bd7586cb2ca0ebd7c8f9a2ac4494008590f65d066469a3a81c4cbc837854078"
+    },
+    {
+      "filename": "lantern-homesteading_en_2026-12.zim",
+      "title": "Homesteading",
+      "category": "Homesteading",
+      "description": "Homestead references for growing food, keeping animals, and a household off the grid.",
+      "size": 2907373,
+      "sha256": "f04f1d862decaf0068ffc528e1ea988e3e23031463310e4857969b14ba2bbc76"
+    },
+    {
+      "filename": "lantern-knots-rigging_en_2026-12.zim",
+      "title": "Knots and rigging",
+      "category": "Skills",
+      "description": "Knot, rope, and rigging references.",
+      "size": 19188309,
+      "sha256": "fff86acd7ce60086f033ceb3f17bb556c1cb39dea774a31e510b00bd1c6c8f8a"
+    },
+    {
+      "filename": "lantern-offgrid-power_en_2026-12.zim",
+      "title": "Off-grid power",
+      "category": "Power",
+      "description": "Off-grid power references for solar, batteries, and small electrical systems.",
+      "size": 10861320,
+      "sha256": "325a0a885433a116e7ea21df190948c1bd78e1fac7e7b48ae0bb799f37bf5045"
+    },
+    {
+      "filename": "lantern-radio-comms_en_2026-12.zim",
+      "title": "Radio and communications",
+      "category": "Communications",
+      "description": "Radio and field-communications references.",
+      "size": 5077135,
+      "sha256": "7d93b37013e63d193f911d977b4ec2879cae9c3b22f952d3ed281157667daf03"
+    },
+    {
+      "filename": "lantern-vehicle-recovery_en_2026-12.zim",
+      "title": "Vehicle recovery",
+      "category": "Vehicles",
+      "description": "Vehicle recovery references for winches, traction, and getting unstuck.",
+      "size": 15936526,
+      "sha256": "7a2b7f6f4213040554c32ada31a683133a68ce1230647d1db7146ca96c9abaab"
+    },
+    {
+      "filename": "lantern-wash_en_2026-12.zim",
+      "title": "Water, sanitation, and hygiene",
+      "category": "Water",
+      "description": "Water, sanitation, and hygiene references.",
+      "size": 1033800,
+      "sha256": "17ffa4e1f71761e56a0064aeecfedccde4fc45cc5ee81f48ecdcbbd2dbd98e36"
+    },
+    {
+      "filename": "lantern-wilderness-survival_en_2026-12.zim",
+      "title": "Wilderness survival",
+      "category": "Survival",
+      "description": "Wilderness survival references for shelter, water, fire, and navigation.",
+      "size": 14660646,
+      "sha256": "d62d1ff02d7bf291843cd8667d194b8f3ffaeb14d1176c1651af60d0a5f35989"
+    }
+  ]
+}

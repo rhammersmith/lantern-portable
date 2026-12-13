@@ -19,9 +19,13 @@ Lantern Portable (MIT) bundles the programs below in `runtime\` and `app\` of th
 
 The full license texts ship inside each component's folder where the upstream archive includes them (`runtime\jre\legal\`, `runtime\llama\*\LICENSE*`), and inside the Python packages' metadata in `app\`. kiwix-tools' Windows archive has no license file. Its license is GPL-3.0: https://www.gnu.org/licenses/gpl-3.0.txt
 
+## Core library (included in the Windows release zip)
+
+Twelve native Lantern reference packs, about 138 MB, in `data\zims` of a release built from a version tag or a manual workflow run. The same files are published individually, and as `lantern-core-library-2026-12.zip`, on https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12 . Filenames, sizes, and SHA-256 checksums are pinned in `lantern_core_library.json`. Each ZIM includes `NOTICE.html`. The texts are US federal public domain and Distribution Statement A. They are not stored in the git repository.
+
 ## Data and models (downloaded by the user, not bundled)
 
-- **Kiwix ZIM books**: each keeps its own license and attribution, shown in the library.
+- **Kiwix ZIM books**: each keeps its own license and attribution, shown in the library. The core library above is separate from these.
 - **Gemma 4 E4B (GGUF by Unsloth)**: Apache-2.0. https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF (pinned revision in `addons.json`).
 - **Optional models** (downloaded from Add-ons, or copied into `data\models`; not bundled in the zip): Gemma 3 1B, GGUF by Unsloth, https://huggingface.co/unsloth/gemma-3-1b-it-GGUF (pinned revision in `addons.json`), Gemma Terms of Use (https://ai.google.dev/gemma/terms). Lantern uses this model when the PC reports under 6.5 GB of RAM. Gemma 4 26B-A4B, GGUF by Unsloth, https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF (pinned revision in `addons.json`), Apache-2.0. Qwen3-Embedding-0.6B, https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF (pinned revision in `addons.json`), Apache-2.0. Lantern starts the 26B model only on a PC that reports at least about 32 GB of RAM.
 - **OpenStreetMap data** (routes pack, place search, address pack, Places page): © OpenStreetMap contributors, Open Database License 1.0. https://www.openstreetmap.org/copyright

@@ -12,7 +12,7 @@
 <header class="top"><a class="home" href="/"><img class="logo" src="/lantern-icon.png" alt="" width="28" height="28">Lantern</a><span class="where">Portable · runs from this drive</span></header>
 <main class="wrap">
   <h1>⬇️ Downloads</h1>
-  <p class="lead">Needs an internet connection. Files go to this drive's <code>data</code> folder. Big downloads can be paused, and resume where they stopped, even after a restart. Each file's size and checksum is checked before it is used.</p>
+  <p class="lead">Needs an internet connection for anything that is not already on this drive. Files go to this drive's <code>data</code> folder. Big downloads can be paused, and resume where they stopped, even after a restart. Each file's size and checksum is checked before it is used.</p>
   <div class="card" id="space">Checking free space…</div>
   <div class="tabs" role="tablist">
     <button class="on" data-tab="rec">Recommended</button><button data-tab="cat">Browse catalog</button>
@@ -20,7 +20,16 @@
   </div>
 
   <section id="tab-rec">
-    <p class="small muted">A starter set for emergencies, the same kind of books Lantern carries. Sizes are from the live Kiwix catalog.</p>
+    <h2>Core library <span class="small muted" id="core-count"></span></h2>
+    <p class="small muted" id="core-blurb">Loading the core library…</p>
+    <p>
+      <button class="btn2 primary hidden" id="core-all" type="button">Download missing packs</button>
+      <button class="btn2" id="core-verify" type="button">Verify SHA-256</button>
+    </p>
+    <p class="small" id="core-verify-msg" role="status"></p>
+    <ul class="dl-list" id="core-list"></ul>
+    <h2>More books</h2>
+    <p class="small muted">Optional books from the Kiwix catalog, including Wikipedia and map tiles. Sizes are looked up live. The core library above does not need this catalog.</p>
     <ul class="dl-list" id="rec-list"><li class="muted">Loading…</li></ul>
   </section>
 
@@ -50,7 +59,7 @@
     <ul class="dl-list" id="job-list"><li class="muted">Nothing downloading.</li></ul>
   </section>
 </main>
-<footer>Book catalog: <a href="https://library.kiwix.org" target="_blank" rel="noopener">library.kiwix.org</a> (Kiwix / openZIM). Each book keeps its own license, shown on its page in the library.</footer>
+<footer>Core library: <a href="https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12" target="_blank" rel="noopener">library-2026-12</a> (US federal public domain and Distribution Statement A; NOTICE.html is inside each file). Other books: <a href="https://library.kiwix.org" target="_blank" rel="noopener">library.kiwix.org</a> (Kiwix / openZIM). Each book keeps its own license, shown on its page in the library.</footer>
 <script src="/downloads.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from portable import setup
+from portable import core_library, setup
 from portable.models import GB, LIGHT_RAM_BYTES, STRONG_RAM_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,13 +73,12 @@ def test_recommendation_follows_the_three_ram_tiers(tmp_path):
     assert "26B" in high["explain"]
     assert "Gemma 4 E4B" in high["explain"]
     names = [z["name"] for z in low["core_zims"]]
-    assert names == [
-        "zimgit-post-disaster_en",
-        "zimgit-medicine_en",
-        "zimgit-water_en",
-        "zimgit-food-preparation_en",
-        "ready.gov_en_all",
-    ]
+    assert names == [p["filename"] for p in core_library.packs()]
+    assert len(names) == 12
+    assert all(n.startswith("lantern-") and n.endswith("_en_2026-12.zim") for n in names)
+    assert low["core_library_ready"] is False
+    assert low["core_library_total"] == 12
+    assert all(z["installed"] is False and z["size"] > 0 for z in low["core_zims"])
     assert low["recommended_addon"]["fits"] is True
     assert low["recommended_addon"]["size_hint"] == 806058272
     assert "exFAT" in low["disk_explain"]
@@ -135,8 +134,44 @@ def test_skip_and_reopen_round_trip(tmp_path):
         assert done["can_reopen"] is False
 
 
-def test_starter_download_queues_the_model_and_one_flavour(tmp_path):
+def _plant_core_library(zims):
+    for pack in core_library.packs():
+        with open(zims / pack["filename"], "wb") as fh:
+            fh.truncate(pack["size"])
+
+
+def test_bundled_core_library_is_ready_and_the_guide_does_not_offer_it_again(tmp_path):
+    models, zims = tmp_path / "models", tmp_path / "zims"
+    models.mkdir(); zims.mkdir()
+    _plant_core_library(zims)
+    body = snap(models, zims, 16 * GB)
+    assert body["has_library"] is True
+    assert body["has_model"] is False
+    assert body["core_library_ready"] is True
+    assert body["core_library_installed"] == 12
+    assert body["core_library_total"] == 12
+    assert body["show"] is True
+    assert all(z["installed"] for z in body["core_zims"])
+    assert [z["name"] for z in body["core_zims"] if not z["installed"]] == []
+
+    skipped = snap(models, zims, 16 * GB, settings={"setup_skipped": True})
+    assert skipped["show"] is False
+    assert skipped["can_reopen"] is True
+    assert skipped["core_library_ready"] is True
+
+    (models / "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf").write_bytes(b"gguf")
+    done = snap(models, zims, 16 * GB)
+    assert done["show"] is False
+    assert done["has_model"] is True
+    assert done["core_library_ready"] is True
+    assert done["can_reopen"] is False
+
+
+def test_starter_download_queues_the_model_and_core_packs():
     calls = []
+    wash = "lantern-wash_en_2026-12.zim"
+    radio = "lantern-radio-comms_en_2026-12.zim"
+    knots = "lantern-knots-rigging_en_2026-12.zim"
 
     class Job:
         def __init__(self, title):
@@ -150,22 +185,18 @@ def test_starter_download_queues_the_model_and_one_flavour(tmp_path):
             calls.append(("addon", aid))
             return Job(aid)
 
-        def add_zim(self, meta4, title):
-            calls.append(("zim", meta4, title))
-            return Job(title)
-
-    def catalog(name):
-        return {"items": [
-            {"name": name, "title": name + " maxi", "flavour": "maxi", "size": 5000,
-             "meta4": f"https://download.kiwix.org/{name}_maxi.zim.meta4"},
-            {"name": name, "title": name + " nopic", "flavour": "nopic", "size": 800,
-             "meta4": f"https://download.kiwix.org/{name}_nopic.zim.meta4"},
-        ]}
+        def add_core_zim(self, name):
+            if name == wash:
+                raise ValueError("That book is already installed.")
+            if name == radio:
+                raise ValueError("Not enough space: this needs 0.1 GB")
+            calls.append(("zim", name))
+            return Job(name)
 
     app = FastAPI()
 
     def start(addon_id, zim_names):
-        return setup.queue_starter(DL(), addon_id, zim_names, catalog)
+        return setup.queue_starter(DL(), addon_id, zim_names)
 
     setup.install_routes(app, lambda: {}, lambda skipped: None, start)
     with TestClient(app) as client:
@@ -178,29 +209,23 @@ def test_starter_download_queues_the_model_and_one_flavour(tmp_path):
 
         ok = client.post("/api/portable/setup/start", json={
             "addon_id": "ai-gemma3-1b",
-            "zims": ["zimgit-water_en", "ready.gov_en_all"],
+            "zims": [knots, wash],
         })
         assert ok.status_code == 200
         body = ok.json()
         assert body["errors"] == []
-        assert [q["title"] for q in body["queued"]] == ["ai-gemma3-1b", "zimgit-water_en nopic", "ready.gov_en_all nopic"]
-        assert calls[0] == ("addon", "ai-gemma3-1b")
-        assert calls[1][1].endswith("zimgit-water_en_nopic.zim.meta4")
-        assert "maxi" not in calls[1][1]
+        assert [q["title"] for q in body["queued"]] == ["ai-gemma3-1b", knots]
+        assert calls == [("addon", "ai-gemma3-1b"), ("zim", knots)]
 
-        offline = client.post("/api/portable/setup/start", json={
+        tight = client.post("/api/portable/setup/start", json={
             "addon_id": "ai-gemma4-e4b",
-            "zims": ["zimgit-water_en"],
+            "zims": [radio],
         })
-
-    def down(name):
-        raise OSError("offline")
-
-    result = setup.queue_starter(DL(), "ai-gemma4-e4b", ["zimgit-water_en"], down)
-    assert result["queued"][0]["title"] == "ai-gemma4-e4b"
-    assert result["errors"][0]["name"] == "zimgit-water_en"
-    assert "catalog" in result["errors"][0]["error"]
-    assert offline.status_code == 200
+        assert tight.status_code == 200
+        problem = tight.json()
+        assert problem["queued"][0]["title"] == "ai-gemma4-e4b"
+        assert problem["errors"][0]["name"] == radio
+        assert "space" in problem["errors"][0]["error"]
 
 
 def test_home_page_offers_skip_progress_and_the_normal_home():
@@ -221,5 +246,14 @@ def test_home_page_offers_skip_progress_and_the_normal_home():
     assert "classList.add('hidden')" in script
     assert "data-addon" in script
     assert "data-zim" in script
+    assert "core_library_ready" in script
+    assert "zims.filter(z => !z.installed)" in script
+    downloads = (WEB / "downloads.html").read_text(encoding="utf-8")
+    downloads_js = (WEB / "downloads.js").read_text(encoding="utf-8")
+    assert 'id="core-list"' in downloads
+    assert "Verify SHA-256" in downloads
+    assert "/api/dl/core-library" in downloads_js
+    assert "data-core" in downloads_js
+    assert "<button disabled>Installed</button>" in downloads_js
     import portable.gateway
     assert portable.gateway.Gateway

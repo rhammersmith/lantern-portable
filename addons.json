@@ -116,13 +116,6 @@
       "remove": ["maps/addresses.db"]
     }
   ],
-  "core_zims": [
-    {"name": "zimgit-post-disaster_en", "why": "Post-disaster survival library"},
-    {"name": "zimgit-medicine_en", "why": "Medical library (Where There Is No Doctor and more)"},
-    {"name": "zimgit-water_en", "why": "Water treatment library"},
-    {"name": "zimgit-food-preparation_en", "why": "Food preparation library"},
-    {"name": "ready.gov_en_all", "why": "Ready.gov (FEMA) preparedness"}
-  ],
   "recommended_zims": [
     {"name": "zimgit-post-disaster_en", "why": "Post-disaster survival library"},
     {"name": "zimgit-medicine_en", "why": "Medical library (Where There Is No Doctor and more)"},

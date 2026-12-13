@@ -4,8 +4,8 @@ Lantern Portable is the Windows thumb-drive edition of [Lantern](https://github.
 knowledge box for emergencies. Unzip it onto a USB drive, double-click **Lantern.exe**, and your browser opens a local
 site with:
 
-- **Library**: offline books (Wikipedia, medical guides, repair manuals and more) from the [Kiwix](https://kiwix.org) catalog, served by `kiwix-serve`.
-- **Downloads**: a built-in downloader for picking books from the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover Gemma 3 1B (for a PC under 6.5 GB of RAM), the Gemma 4 E4B model, an optional Gemma 4 26B-A4B model (about 18.2 GB, only run on a PC with 32 GB of RAM), an optional embedding model for Ask, the routes pack and the address pack.
+- **Library**: offline books served by `kiwix-serve`. The Windows release zip includes the Lantern core library, 12 native reference packs (about 138 MB) in `data\zims`. Wikipedia, maps, and other books still come from the [Kiwix](https://kiwix.org) catalog.
+- **Downloads**: the core library (re-download or SHA-256 check against the [`library-2026-12` release](https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12)), plus the Kiwix catalog, with search, language and category filters, sizes, a free-space check, resumable downloads and checksum checks. Add-ons cover Gemma 3 1B (for a PC under 6.5 GB of RAM), the Gemma 4 E4B model, an optional Gemma 4 26B-A4B model (about 18.2 GB, only run on a PC with 32 GB of RAM), an optional embedding model for Ask, the routes pack and the address pack.
 - **Ask, Chat and Translate**: Lantern's library-grounded assistant, a multi-turn chat page, and a translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on. **Chat** (`/chat.html`) keeps a conversation in the browser and can attach a photo, PDF, or text file. **Optional online mode:** add a Grok API key in **Settings**, and Grok writes Ask and Translate answers from the same library sources whenever the PC is online. It falls back to the offline model automatically (see [Online mode (Grok)](#online-mode-grok)). Chat itself stays on the offline model.
 - **Routes**: driving, walking and bike directions anywhere in California with [GraphHopper](https://github.com/graphhopper/graphhopper), plus place search and street-address search. These are optional packs.
 - **Preparedness Coach**: a household inventory and prioritized gap lists for outages and disasters, using lists from Ready.gov, CDC and NOAA.
@@ -38,7 +38,7 @@ No installer and no admin rights are needed. Lantern only listens on this comput
 | Windows | 10 or 11, 64-bit (x64) | |
 | RAM | 4 GB (library, routes, Coach, and Gemma 3 1B) | **8 GB minimum for Gemma 4 E4B; 16 GB recommended.** Under 6.5 GB, Lantern uses Gemma 3 1B. 32 GB lets Lantern use Gemma 4 26B-A4B when that model is on the drive |
 | Drive | 1 GB for the app; add space for books and add-ons | 64 GB or more, USB 3 |
-| Internet | Only for downloading books and add-ons | |
+| Internet | Only for the AI model, extra books, and add-ons. The release zip already has the core library. | |
 
 The AI uses the CPU by default. If the PC has a Vulkan-capable GPU driver, Lantern tries the Vulkan build first and falls back to the CPU build if that fails.
 
@@ -52,9 +52,9 @@ Use **exFAT**, not FAT32. FAT32 can't hold files over 4 GB, and the AI model (4.
 2. Unzip it to the drive. You get a `Lantern` folder.
 3. Open the folder and double-click **Lantern.exe**. The first time, Windows SmartScreen may say *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
 4. Your browser opens `http://127.0.0.1:8470/`, or another free port if 8470 is taken. A Lantern icon also appears in the tray at the bottom right, with Open, Downloads, Status, service status, Open data folder, Open logs folder and **Quit Lantern**.
-5. If the drive has no AI model and no library books yet, the home page shows a **first-run setup** guide. It reads this PC's RAM and the free space on the drive, explains which model fits, and can download that model plus a short set of offline books. **Skip / I'm offline** dismisses the guide (saved on the drive) so you can copy `.gguf` and `.zim` files in yourself. Once a model or a book is on the drive, the normal home page is what you see.
+5. The release zip already has the core library in `data\zims` (12 books, about 138 MB). **Library** works as soon as Lantern opens. The home page does not ask you to download those books again. If the drive has no AI model yet, **first-run setup** reads this PC's RAM and the free space on the drive and offers the model that fits. **Skip / I'm offline** dismisses that guide (saved on the drive). A drive with no books at all (a build from source, or a copy with `data\zims` emptied) offers the same 12 packs from setup. Once a model is installed, the normal home page is what you see. Wikipedia, maps, and other Kiwix books stay optional.
 6. Open **Downloads**:
-   - **Recommended** has a starter set of emergency books, the same kind Lantern carries.
+   - **Recommended** starts with the **core library**: each pack shows **Installed** when the file is already in `data\zims`. **Verify SHA-256** checks the files against `lantern_core_library.json`. Missing packs download from the [`library-2026-12` release](https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12). Below that is an optional set of Kiwix books.
    - **Browse catalog** searches the whole Kiwix catalog, which has about 3,000 books.
    - **Add-ons** has Gemma 3 1B (about 806 MB, for a PC under 6.5 GB of RAM), Gemma 4 E4B (about 5.3 GB, for larger PCs), an optional Gemma 4 26B-A4B model (about 18.2 GB; Lantern runs it only on a PC that reports at least 32 GB of RAM), an optional Qwen3-Embedding model (about 639 MB), the California routes pack (682 MB download, 1.3 GB installed) and the address pack (53 MB download, 179 MB installed). A download that would drop the drive below the free-space reserve is refused.
 7. Quit from the tray icon. Lantern stops all its helper programs. Windows also stops them if Lantern.exe itself is killed, because they run in a job object.
@@ -63,7 +63,8 @@ Running Lantern.exe a second time just opens the browser to the copy that's alre
 
 ### Downloader details
 
-- Books come from the Kiwix OPDS catalog (`library.kiwix.org/catalog/v2`). Each book's Metalink file gives its exact size and **SHA-256**. The download goes through `download.kiwix.org`, which picks a mirror.
+- The core library is pinned in `lantern_core_library.json` (filename, size, and SHA-256 for each of the 12 packs, plus the combined zip the release build unpacks). Each pack downloads from `https://github.com/rhammersmith/lantern-portable/releases/download/library-2026-12/`. The file is moved into `data\zims` only after the size and SHA-256 match.
+- Other books come from the Kiwix OPDS catalog (`library.kiwix.org/catalog/v2`). Each book's Metalink file gives its exact size and **SHA-256**. The download goes through `download.kiwix.org`, which picks a mirror.
 - Downloads resume with HTTP range requests after a pause, a dropped connection or a restart. The partial file is re-hashed first, so the final checksum still covers the whole file.
 - A file is only moved into place after its size and checksum match. A mismatch deletes the partial file and reports an error.
 - Lantern always keeps **3 GB free**: a download that would go below that is refused. You can change this with `free_space_guard_gb` in `data\settings.json`.
@@ -86,7 +87,7 @@ Lantern\
     graphhopper\         graphhopper-web 11.1 jar
     VERSIONS.json
   data\                  everything you add (created on first run)
-    zims\                books (.zim)
+    zims\                books (.zim). The release zip already contains the 12 core-library packs.
     models\              AI model files (.gguf)
     maps\                graph-california\, places.db, addresses.db
     prep\prep.db         Preparedness Coach household + inventory (+ backups\)
@@ -156,7 +157,7 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 
 - This project: MIT (see [LICENSE](LICENSE)). It reuses code and pages from [Lantern](https://github.com/rhammersmith/Lantern) (MIT, same author), vendored in `upstream/`.
 - Bundled programs: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the in-app **About & licenses** page. They are kiwix-tools (GPL-3.0), llama.cpp (MIT), GraphHopper (Apache-2.0), Eclipse Temurin (GPL-2.0 with Classpath Exception), Python and its packages, and the Microsoft C++ runtime DLLs.
-- Data: OpenStreetMap data is © OpenStreetMap contributors, available under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The routes, places and address packs are derived databases offered under the ODbL, and their build scripts are in this repository. The Gemma 4 model is Apache-2.0. Each Kiwix book keeps its own license. Preparedness Coach lists and quick-reference cards come from US Government public-domain sources. No ZIMs or models are stored in this repository or the release zip.
+- Data: OpenStreetMap data is © OpenStreetMap contributors, available under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The routes, places and address packs are derived databases offered under the ODbL, and their build scripts are in this repository. The Gemma 4 model is Apache-2.0. Each Kiwix book keeps its own license. Preparedness Coach lists and quick-reference cards come from US Government public-domain sources. AI models are not stored in this repository or the release zip. The release zip does include the Lantern core library, 12 reference ZIMs (about 138 MB) that are US federal public domain and Distribution Statement A, each with `NOTICE.html` inside. Those ZIM files are not stored in the git repository. The combined zip and the individual files are on the [`library-2026-12` release](https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12).
 - Content rules from Lantern still apply. Ask won't invent medicine doses, reloading data or mushroom IDs, and medical answers tell you to get professional help.
 
 ## Known limits
@@ -174,4 +175,4 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 - To run from source on Windows or Linux: `pip install -r requirements.txt`, put runtimes under `runtime/` (`python tools/fetch_runtimes.py --dest .` on Windows), then run `python launcher/lantern.py`.
 - For a smoke test, run `python tools/smoke_test.py --home <drive folder> [--exe <drive folder>\Lantern.exe] [--expect-ai] [--expect-routes] [--online]`.
 - Unit tests: `python -m pytest -q tests` (topic shelves, quick-reference cards, embedding fallback, the three RAM model tiers, first-run setup, Chat uploads).
-- CI: [build.yml](.github/workflows/build.yml) builds on `windows-latest`. It downloads pinned runtimes and checks their sha256, builds Lantern.exe, zips the drive folder, then unzips it fresh and runs the smoke test with a tiny test ZIM, a tiny GGUF model and an Andorra routing graph built with `build-routes.cmd`. Version tags (`v*`) publish the zip as a release.
+- CI: [build.yml](.github/workflows/build.yml) builds on `windows-latest`. It downloads pinned runtimes and checks their sha256, builds Lantern.exe, zips the drive folder, then unzips it fresh and runs the smoke test with a tiny test ZIM, a tiny GGUF model and an Andorra routing graph built with `build-routes.cmd`. Version tags (`v*`) and manual runs also download `lantern-core-library-2026-12.zip`, check its SHA-256, and extract the 12 packs into `data\zims` inside the zip. Pull-request builds skip that download. Version tags (`v*`) publish the zip as a release.

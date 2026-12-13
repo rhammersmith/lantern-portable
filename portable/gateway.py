@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import __version__, chat as chatmod, downloader, library, models, paths, setup, winsys
+from . import __version__, chat as chatmod, core_library, downloader, library, models, paths, setup, winsys
 
 log = logging.getLogger("lantern.gateway")
 mimetypes.add_type("application/javascript", ".js")
@@ -237,6 +237,19 @@ class Gateway:
         def rec():
             return json.load(open(os.path.join(paths.CODE, "addons.json"), encoding="utf-8")).get("recommended_zims", [])
 
+        @api.get("/api/dl/core-library")
+        def core_lib():
+            return core_library.catalog(paths.ZIMS)
+
+        @api.post("/api/dl/core-library/verify")
+        def core_verify():
+            packs = core_library.verify_dir(paths.ZIMS)
+            return {"ok": all(p["ok"] for p in packs) and bool(packs), "packs": packs}
+
+        @api.post("/api/dl/core-library/missing")
+        def core_missing():
+            return ok(gw.dl.add_missing_core)
+
         @api.get("/api/dl/installed")
         def inst():
             du = shutil.disk_usage(paths.DATA)
@@ -252,6 +265,8 @@ class Gateway:
         @api.post("/api/dl/zim")
         async def add_zim(request: Request):
             d = await request.json()
+            if d.get("file"):
+                return ok(lambda: gw.dl.add_core_zim(str(d.get("file")), replace=bool(d.get("replace"))).public())
             return ok(lambda: gw.dl.add_zim(str(d.get("meta4", "")), str(d.get("title", ""))[:200]).public())
 
         @api.post("/api/dl/addon/{aid}")
@@ -351,8 +366,7 @@ class Gateway:
             paths.save_settings({setup.SKIP_KEY: bool(skipped)})
 
         def setup_start(addon_id, zim_names):
-            return setup.queue_starter(gw.dl, addon_id, zim_names,
-                                       lambda name: downloader.catalog(name=name, count=8))
+            return setup.queue_starter(gw.dl, addon_id, zim_names)
 
         setup.install_routes(api, setup_snapshot, setup_skip, setup_start)
         return api

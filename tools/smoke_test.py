@@ -214,17 +214,27 @@ if a.online:
         check("queue a ZIM download", code == 200, j)
         jid = j.get("id")
         time.sleep(0.5); js(f"/api/dl/jobs/{jid}/pause", data={})
-        time.sleep(2); _, jobs = js("/api/dl/jobs")
-        st_ = [x["state"] for x in jobs if x["id"] == jid]
-        # on a fast CI network the small test ZIM can finish before the pause lands; that isn't a failure
+        # A download already in flight reports "pausing" until the worker stops. Resume only
+        # applies once that lands. A fast mirror can finish the file before the pause lands.
+        pause_by = time.time() + 45
+        st_ = []
+        while time.time() < pause_by:
+            time.sleep(1)
+            _, jobs = js("/api/dl/jobs")
+            st_ = [x["state"] for x in jobs if x["id"] == jid]
+            if st_ in (["paused"], ["done"], ["error"], ["cancelled"]):
+                break
         check("pause", st_ in (["paused"], ["done"]), st_ + (["finished before the pause"] if st_ == ["done"] else []))
-        js(f"/api/dl/jobs/{jid}/resume", data={})
+        if st_ == ["paused"]:
+            js(f"/api/dl/jobs/{jid}/resume", data={})
         end = time.time() + 600
-        while time.time() < end:
-            _, jobs = js("/api/dl/jobs"); jj = next(x for x in jobs if x["id"] == jid)
-            if jj["state"] in ("done", "error"): break
-            time.sleep(2)
-        check("download resumed, verified (sha256) and installed", jj["state"] == "done", jj)
+        jj = {"state": st_[0] if st_ else ""}
+        if st_ in (["paused"], ["done"]):
+            while time.time() < end:
+                _, jobs = js("/api/dl/jobs"); jj = next(x for x in jobs if x["id"] == jid)
+                if jj["state"] in ("done", "error"): break
+                time.sleep(2)
+        check("download resumed, verified (sha256) and installed", jj.get("state") == "done", jj)
         _, st = js("/api/portable/status")
         check("library now has the new book", st.get("books", 0) >= 2, st.get("books"))
         code, b = req(f"/api/dl/zim/{it['file']}", method="DELETE")
