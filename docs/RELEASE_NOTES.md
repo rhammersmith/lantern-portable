@@ -1,6 +1,7 @@
 Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, Preparedness Coach and router that run from a thumb drive. Nothing is installed on the PC.
 
 **Unreleased**
+- **Core library in the zip:** the Windows release includes 12 native reference ZIMs (about 138 MB) in `data\zims`, next to `Lantern.exe`. Library works as soon as you unzip. Downloads shows each pack as **Installed**, and can re-download or verify it against the [library-2026-12 release](https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12). First-run setup does not ask for those books again. It still offers the AI model when that file is missing. Wikipedia, maps, and other Kiwix books stay optional. The packs are US federal public domain and Distribution Statement A, and each file includes `NOTICE.html`.
 - **Lightweight model:** on a PC that reports under 6.5 GB of RAM, Lantern uses Gemma 3 1B IT Q4_K_M (about 806 MB) when that file is installed, and does not start Gemma 4 E4B or 26B-A4B. From 6.5 GB up to 32 GB, Gemma 4 E4B stays the default. 32 GB can still use Gemma 4 26B-A4B when it is installed. Download Gemma 3 1B from **Downloads → Add-ons**.
 - **First-run setup:** with no `.gguf` in `data\models` and no `.zim` in `data\zims`, the home page explains which model fits this PC and offers that model plus a short set of offline books, with download progress. **Skip / I'm offline** dismisses the guide. After a model or a book is installed, the normal home page returns.
 
@@ -26,7 +27,7 @@ Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, P
 4. Your browser opens Lantern. Use **Downloads** to pick ZIMs (Wikipedia, medical, repair guides and more) and the optional add-ons. Lantern keeps 3 GB free on the drive.
 5. To quit, right-click the lantern icon in the system tray and choose **Quit**.
 
-**What's included:** no books, AI model or map data. Download them in the app:
+**What's included:** the core library (12 reference ZIMs, about 138 MB, in `data\zims`). No AI model and no map data. Download those in the app:
 - AI model for Ask/Translate. Gemma 3 1B (about 806 MB, Gemma Terms of Use) on a PC under 6.5 GB of RAM. Gemma 4 E4B (about 5.3 GB, Apache-2.0; 8 GB RAM minimum, 16 GB recommended) on a larger PC.
 - California routes pack (682 MB download) and address pack (53 MB), from the [packs-california release](https://github.com/rhammersmith/lantern-portable/releases/tag/packs-california). Data © OpenStreetMap contributors, ODbL 1.0.
 

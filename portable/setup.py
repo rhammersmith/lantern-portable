@@ -1,15 +1,17 @@
-"""First-run setup: detect an empty drive and recommend a starter download for this PC's RAM."""
+"""First-run setup: detect an empty drive and recommend a starter download for this PC's RAM.
+
+Starter books are the native core library (lantern_core_library.json). When those ZIMs are already
+in data/zims, the guide keeps the library marked ready and offers the AI model only.
+"""
 import os
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from . import downloader
+from . import core_library, downloader
 from .models import GB, LIGHT_RAM_BYTES, STRONG_RAM_BYTES
 
 SKIP_KEY = "setup_skipped"
-# Starter books are a short slice of the recommended list: useful offline, and not Wikipedia-sized.
-# addons.json is the source of the names so the guide and the catalog stay in one place.
 
 
 def ram_tier(ram_bytes):
@@ -51,11 +53,31 @@ def has_library(zims_dir):
 
 
 def core_zims():
-    return list(downloader.addons_def().get("core_zims") or [])
+    return [{
+        "name": z["filename"],
+        "why": z["title"],
+        "title": z["title"],
+        "category": z["category"],
+        "size": z["size"],
+    } for z in core_library.packs()]
 
 
 def core_zim_names():
     return [z["name"] for z in core_zims() if z.get("name")]
+
+
+def _core_rows(zims_dir):
+    rows = []
+    for z in core_library.packs():
+        rows.append({
+            "name": z["filename"],
+            "why": z["title"],
+            "title": z["title"],
+            "category": z["category"],
+            "size": z["size"],
+            "installed": core_library.is_installed(zims_dir, z),
+        })
+    return rows
 
 
 def _gb_text(n_bytes):
@@ -134,11 +156,19 @@ def _model_fits(addon, free_bytes, guard_bytes, fs):
     return True
 
 
-def wants_guide(has_gguf, has_zim, skipped):
-    """The guide is for a drive with no model and no library, until the user skips it."""
-    if has_gguf or has_zim:
+def wants_guide(has_gguf, has_zim, skipped, core_ready=False):
+    """The guide stays up until this drive has an AI model, or the user skips it.
+
+    A complete core library still leaves the model to download, so the guide stays.
+    Any other book on the drive ends it: copying one ZIM in yourself is enough.
+    """
+    if has_gguf or skipped:
         return False
-    return not skipped
+    if core_ready:
+        return True
+    if has_zim:
+        return False
+    return True
 
 
 def snapshot(models_dir, zims_dir, ram_bytes, free_bytes, guard_bytes, fs, settings):
@@ -147,6 +177,8 @@ def snapshot(models_dir, zims_dir, ram_bytes, free_bytes, guard_bytes, fs, setti
     tier = ram_tier(ram_bytes)
     gguf = has_model(models_dir)
     zim = has_library(zims_dir)
+    rows = _core_rows(zims_dir)
+    ready = bool(rows) and all(z["installed"] for z in rows)
     skipped = bool(settings.get(SKIP_KEY))
     addon_id = recommended_addon_id(tier)
     addon = _addon(addon_id) or {}
@@ -165,11 +197,14 @@ def snapshot(models_dir, zims_dir, ram_bytes, free_bytes, guard_bytes, fs, setti
         "fits": fits,
     }
     return {
-        "show": wants_guide(gguf, zim, skipped),
+        "show": wants_guide(gguf, zim, skipped, ready),
         "skipped": skipped,
-        "can_reopen": skipped and not gguf and not zim,
+        "can_reopen": bool(skipped and not gguf and (not zim or ready)),
         "has_model": gguf,
         "has_library": zim,
+        "core_library_ready": ready,
+        "core_library_installed": sum(1 for z in rows if z["installed"]),
+        "core_library_total": len(rows),
         "ram_bytes": int(ram_bytes or 0),
         "ram_gb": round((ram_bytes or 0) / GB, 1),
         "ram_tier": tier,
@@ -180,35 +215,14 @@ def snapshot(models_dir, zims_dir, ram_bytes, free_bytes, guard_bytes, fs, setti
         "disk_explain": explain_disk(free_bytes or 0, guard_bytes or 0, fs),
         "space_note": space_note,
         "recommended_addon": public_addon,
-        "core_zims": [{"name": z.get("name") or "", "why": z.get("why") or ""} for z in core_zims()],
+        "core_zims": rows,
     }
 
 
-def pick_zim(items):
-    """One file for a book name. Prefer a nopic or mini flavour over a maxi download."""
-    items = [it for it in (items or []) if it.get("meta4")]
-    if not items:
-        return None
+def queue_starter(dl, addon_id, zim_names):
+    """Queue the chosen AI add-on and core-library packs. Unknown pack names are refused.
 
-    def bucket(it):
-        flav = (it.get("flavour") or "").lower()
-        if "nopic" in flav:
-            return 0
-        if "mini" in flav:
-            return 1
-        if "maxi" in flav:
-            return 3
-        return 2
-
-    items.sort(key=lambda it: (bucket(it), int(it.get("size") or 0), it.get("file") or ""))
-    return items[0]
-
-
-def queue_starter(dl, addon_id, zim_names, catalog_lookup):
-    """Queue the chosen AI add-on and starter books. Unknown book names are refused.
-
-    catalog_lookup(name) returns a catalog dict with an "items" list, or raises if the catalog is unreachable.
-    One book failing does not cancel the model download.
+    A pack that is already on the drive is skipped. One pack failing does not cancel the model download.
     """
     addon_id = str(addon_id or "").strip()
     names = [str(n) for n in (zim_names or [])]
@@ -231,20 +245,13 @@ def queue_starter(dl, addon_id, zim_names, catalog_lookup):
             errors.append({"id": addon_id, "error": str(e)})
     for name in names:
         try:
-            data = catalog_lookup(name)
-            items = data.get("items") if isinstance(data, dict) else data
-            named = [it for it in (items or []) if it.get("name") == name]
-            it = pick_zim(named or items)
-            if not it or not it.get("meta4"):
-                errors.append({"name": name, "error": "Not in the Kiwix catalog."})
-                continue
-            if it.get("installed"):
-                continue
-            queued.append(dl.add_zim(it["meta4"], it.get("title") or name).public())
+            queued.append(dl.add_core_zim(name).public())
         except ValueError as e:
+            if str(e) == "That book is already installed.":
+                continue
             errors.append({"name": name, "error": str(e)})
         except Exception:
-            errors.append({"name": name, "error": "Couldn't reach the catalog."})
+            errors.append({"name": name, "error": "Couldn't queue that book."})
     return {"queued": queued, "errors": errors}
 
 

@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
-from . import library, paths, winsys
+from . import core_library, library, paths, winsys
 
 log = logging.getLogger("lantern.downloader")
 CATALOG = "https://library.kiwix.org/catalog/v2"
@@ -232,7 +232,39 @@ class Downloader:
         self._save(); self.wake.set()
         return j
 
+    def add_core_zim(self, filename, replace=False):
+        """Queue one native core-library pack from the pinned GitHub release, with its SHA-256."""
+        spec = core_library.download_file(filename)
+        dest = os.path.join(paths.ZIMS, spec["filename"])
+        if not replace and core_library.is_installed(paths.ZIMS, spec):
+            raise ValueError("That book is already installed.")
+        if replace and os.path.isfile(dest):
+            try:
+                os.remove(dest)
+            except OSError as exc:
+                raise ValueError("That file is in use. Quit the library and try again.") from exc
+        f = {"url": spec["url"], "dest": spec["dest"], "size": spec["size"], "sha256": spec["sha256"]}
+        return self.add("zim", spec["title"], [f], "library", {"file": spec["filename"], "core": True})
+
+    def add_missing_core(self):
+        """Queue every core pack that is not already the published size on this drive."""
+        missing = [p for p in core_library.packs() if not core_library.is_installed(paths.ZIMS, p)]
+        specs = [{"dest": f"zims/{p['filename']}", "size": p["size"], "sha256": p["sha256"]} for p in missing]
+        if not specs:
+            return {"queued": [], "errors": []}
+        self.space_check(specs)
+        queued, errors = [], []
+        for p in missing:
+            try:
+                queued.append(self.add_core_zim(p["filename"]).public())
+            except ValueError as e:
+                errors.append({"file": p["filename"], "error": str(e)})
+        return {"queued": queued, "errors": errors}
+
     def add_zim(self, meta4, title=""):
+        known = core_library.pack_by_url(meta4)
+        if known:
+            return self.add_core_zim(known["filename"])
         if not meta4.startswith("https://") or not re.search(r"\.zim(\.meta4)?$", meta4):
             raise ValueError("Not a Kiwix ZIM link.")
         m = metalink(meta4) if meta4.endswith(".meta4") else {"name": os.path.basename(meta4), "size": 0, "sha256": "", "md5": "", "urls": []}

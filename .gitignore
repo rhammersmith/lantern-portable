@@ -6,6 +6,7 @@ venv/
 build/
 dist/
 .runtime-cache/
+.library-cache/
 # a local test drive folder
 runtime/
 data/

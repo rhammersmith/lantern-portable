@@ -22,7 +22,8 @@ def upstream_imports():
 
 hidden = upstream_imports() + collect_submodules("uvicorn") + ["python_multipart", "multipart", "pystray._win32",
           "portable.gateway", "portable.services", "portable.downloader", "portable.library",
-          "portable.chat", "portable.research", "portable.models", "portable.setup", "lxml.html", "lxml.etree"]
+          "portable.chat", "portable.research", "portable.models", "portable.setup",
+          "portable.core_library", "lxml.html", "lxml.etree"]
 datas, binaries = [], []
 for pkg in ("pillow_heif",):
     d, b, h = collect_all(pkg); datas += d; binaries += b; hidden += h
@@ -31,6 +32,7 @@ datas += [
     (os.path.join(ROOT, "portable", "web"), os.path.join("portable", "web")),
     (os.path.join(ROOT, "runtime-config"), "runtime-config"),
     (os.path.join(ROOT, "addons.json"), "."),
+    (os.path.join(ROOT, "lantern_core_library.json"), "."),
     (os.path.join(ROOT, "tools", "build-routes.ps1"), "tools"),
     (os.path.join(ROOT, "LICENSE"), "licenses"),
     (os.path.join(ROOT, "THIRD_PARTY_NOTICES.md"), "licenses"),
