@@ -7,6 +7,8 @@
 """
 import argparse, json, os, subprocess, sys, time, urllib.error, urllib.request
 
+from smoke_checks import catalog_search_path, clip_prompt, grok_request_ok, prompt_detail
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--home", required=True)
 ap.add_argument("--exe")
@@ -86,10 +88,15 @@ for path, needle in [("/", b"Lantern"), ("/chat.html", b"Research"), ("/ask.html
     code, b = req(path)
     check(f"page {path}", code == 200 and needle in b, f"HTTP {code}, {len(b)} bytes")
 
-code, b = req("/library/catalog/v2/entries")
-check("kiwix catalog lists the test ZIM", code == 200 and b.count(b"<entry>") >= 1, f"HTTP {code}, {b.count(b'<entry>')} entries")
-code, b = req("/library/search?pattern=the")
-check("kiwix full-text search answers", code in (200, 404), f"HTTP {code}")
+# count=-1: the catalog's first page is 10 entries, so the test ZIM is off that page
+# once the 12 bundled packs are installed. Unscoped /search?pattern= is HTTP 400
+# (confusion-of-tongues) when those eng packs sit beside the test ZIM's "=en".
+code, b = req("/library/catalog/v2/entries?count=-1")
+check("kiwix catalog lists the test ZIM", code == 200 and b"Test ZIM" in b and b.count(b"<entry>") >= 1,
+      f"HTTP {code}, {b.count(b'<entry>')} entries")
+search_path = catalog_search_path(b)
+code, b = req(search_path)
+check("kiwix full-text search answers", code in (200, 404), f"HTTP {code} {search_path}")
 code, b = req("/", headers={"Host": "evil.example"})
 check("foreign Host header refused", code == 421, f"HTTP {code}")
 code, b = req("/api/dl/rescan", data={}, headers={"Origin": "http://evil.example"})
@@ -133,8 +140,9 @@ class MockXAI(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(n) or b"{}")
+        user = body.get("messages", [{}])[-1].get("content")
         MockXAI.seen.append({"path": self.path, "auth": self.headers.get("Authorization"), "model": body.get("model"),
-                             "user": str(body.get("messages", [{}])[-1].get("content"))[:4000]})
+                             "user": clip_prompt(user)})
         if MockXAI.mode == "fail":
             self.send_response(500); self.end_headers(); self.wfile.write(b'{"error": "mock failure"}'); return
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
@@ -173,8 +181,7 @@ code, evs, text, engines = ask_events("How do I purify water?")
 check("Ask answered by (mocked) Grok, labeled online", code == 200 and engines[:1] == ["grok"] and "Mock Grok answer" in text, f"{code} {engines} {text[:80]} {evs[-1:]}")
 last = MockXAI.seen[-1] if MockXAI.seen else {}
 check("Grok request carries key, model, library excerpts and the question",
-      last.get("auth") == "Bearer test-key-not-real" and last.get("model") == "grok-test" and last.get("path", "").endswith("/chat/completions")
-      and "Library excerpts" in last.get("user", "") and "Question: How do I purify water?" in last.get("user", ""), {k: str(v)[:60] for k, v in last.items()})
+      grok_request_ok(last), prompt_detail(last))
 n = len(MockXAI.seen)
 code, evs, text, engines = ask_events("How do I purify water?", engine="offline")
 check("Offline-only request never contacts Grok", len(MockXAI.seen) == n and "grok" not in engines
