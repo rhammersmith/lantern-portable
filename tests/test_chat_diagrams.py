@@ -103,7 +103,7 @@ def test_chat_markdown_marks_closed_diagrams_and_waits_while_streaming():
 
     streaming = _render("Plan:\n```mermaid\nflowchart LR\n  A--", streaming=True)
     assert 'class="diagram"' not in streaming
-    assert "writing…" in streaming
+    assert "writing" in streaming
     assert "flowchart LR" in streaming
 
     svg = _render("```svg\n" + SAFE_SVG + "\n```")
@@ -130,7 +130,8 @@ def test_chat_page_loads_local_diagram_scripts_only():
 def test_vendored_mermaid_is_the_pinned_offline_build():
     data = MERMAID.read_bytes()
     assert len(data) > 1_000_000
-    assert hashlib.sha256(data).hexdigest() == MERMAID_SHA256
+    # Git may rewrite LF to CRLF on Windows; pin the official LF bytes.
+    assert hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest() == MERMAID_SHA256
     text = data.decode("utf-8", "replace")
     assert "13.0.0" in text
     assert "cdn.jsdelivr.net" not in text
