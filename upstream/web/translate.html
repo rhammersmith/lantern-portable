@@ -51,7 +51,7 @@
   </div>
   <p class="note">📷 Photos stored only in <b>iCloud</b> can't load without internet. Take a new photo, or choose one saved on this phone.</p>
   <p class="note">iPhone: in Voice Memos tap the memo, tap the … button, then Save to Files, then pick it here. If the file is greyed out, use <b>Choose any file</b>.</p>
-  <p class="note hidden" id="micnote">Live microphone recording needs a secure (https) page. Use the secure page for the mic: <a href="https://lantern.&lt;tailnet&gt;.ts.net/translate">https://lantern.&lt;tailnet&gt;.ts.net/translate</a>. On the Lantern Wi-Fi that address works without internet. You can also upload a voice memo here instead.</p>
+  <p class="note hidden" id="micnote">Live microphone recording needs a secure page. This copy of Lantern is served on 127.0.0.1, which browsers treat as secure. If the mic is blocked, upload a voice memo instead.</p>
   <div class="banner hidden" id="picknote">That photo didn't come through. It's probably stored in iCloud, which needs internet. Tap <b>📷 Take photo</b> instead, or pick a photo taken recently on this phone.</div>
 
   <div class="card hidden" id="out" aria-live="polite">
@@ -95,20 +95,30 @@ function fmtQueue(s) {
   if (s.est_wait_secs > 0) msg += ", " + fmtEst(s.est_wait_secs);
   return msg;
 }
+let queuePollSeq = 0;
+let queueHoldReady = false;
 function startQueuePoll(id) {
   const el = document.getElementById(id);
   async function poll() {
+    const seq = ++queuePollSeq;
     try {
       const s = await (await fetch("/api/queue")).json();
-      if (el) el.textContent = fmtQueue(s);
+      if (seq !== queuePollSeq) return;
+      if (!el) return;
+      if (queueHoldReady) { el.textContent = "Ready"; return; }
+      el.textContent = fmtQueue(s);
     } catch (e) {
       if (el && el.textContent === "") el.textContent = "Ready";
     }
   }
   poll();
   setInterval(poll, 3000);
+  return {
+    markBusy() { queueHoldReady = false; },
+    markIdle() { queueHoldReady = true; if (el) el.textContent = "Ready"; poll().finally(() => { queueHoldReady = false; }); }
+  };
 }
-startQueuePoll("qstatus");
+const queueUi = startQueuePoll("qstatus");
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 (function fill() {
@@ -432,7 +442,7 @@ function parseLabeled(text) {
 $('go').onclick = async () => {
   const text = $('text').value.trim();
   if (!text && !file && !audioBlob) { $('text').focus(); return; }
-  $('go').disabled = true;
+  queueUi.markBusy(); $('go').disabled = true;
   $('out').classList.remove('hidden');
   $('answer').textContent = '';
   $('original').textContent = '';
@@ -517,6 +527,7 @@ $('go').onclick = async () => {
   } catch (err) { stopTick(); $('state').textContent = err.message || 'Something went wrong. Please try again.'; }
   stopTick();
   $('go').disabled = false;
+  queueUi.markIdle();
 };
 
 function fallbackCopy(text) {

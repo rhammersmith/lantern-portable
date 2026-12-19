@@ -163,6 +163,38 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => (Math.round(n * 100) / 100).toLocaleString();
+const UNIT_PAIR = {
+  gallon: ['gallon', 'gallons'], gallons: ['gallon', 'gallons'],
+  container: ['container', 'containers'], containers: ['container', 'containers'],
+  copy: ['copy', 'copies'], copies: ['copy', 'copies'],
+  set: ['set', 'sets'], sets: ['set', 'sets'],
+  pair: ['pair', 'pairs'], pairs: ['pair', 'pairs'],
+  roll: ['roll', 'rolls'], rolls: ['roll', 'rolls'],
+  bag: ['bag', 'bags'], bags: ['bag', 'bags'],
+  mask: ['mask', 'masks'], masks: ['mask', 'masks'],
+  bottle: ['bottle', 'bottles'], bottles: ['bottle', 'bottles'],
+  pack: ['pack', 'packs'], packs: ['pack', 'packs'],
+  kit: ['kit', 'kits'], kits: ['kit', 'kits'],
+  box: ['box', 'boxes'], boxes: ['box', 'boxes'],
+  plan: ['plan', 'plans'], plans: ['plan', 'plans'],
+  'person-day': ['person-day', 'person-days'], 'person-days': ['person-day', 'person-days'],
+  'pet-day': ['pet-day', 'pet-days'], 'pet-days': ['pet-day', 'pet-days'],
+  'day of supply': ['day of supply', 'days of supply'], 'days of supply': ['day of supply', 'days of supply']
+};
+function unitFor(n, unit) {
+  const raw = String(unit || '');
+  if (!raw || raw === 'done' || raw === 'each') return raw;
+  const pair = UNIT_PAIR[raw];
+  const one = Math.abs(Number(n) - 1) < 1e-9;
+  if (pair) return one ? pair[0] : pair[1];
+  if (one && /s$/.test(raw) && !/ss$/.test(raw) && raw !== 'days of supply') return raw.replace(/s$/, '');
+  if (!one && !/s$/.test(raw) && raw !== 'each') return raw + 's';
+  return raw;
+}
+function fmtQty(n, unit) {
+  const u = unitFor(n, unit);
+  return u ? `${fmt(n)} ${u}` : fmt(n);
+}
 const RULE = {per_person_per_day: 'per person per day', per_person: 'per person', per_household: 'per household', per_household_per_day: 'per day',
   per_pet: 'per pet', per_pet_per_day: 'per pet per day', per_infant: 'per infant', per_infant_per_day: 'per infant per day'};
 let CAT = null, HH = null, INV = [], step = 1, catIdx = 0;
@@ -255,11 +287,11 @@ function renderSurvey() {
     const r = rowFor(it.id) || {}, st = r.status || '', n = needed(it, nm[it.id].days);
     return `<div class="item" data-id="${it.id}">
       <div><span class="prio ${nm[it.id].priority}">${nm[it.id].priority}</span> <span class="n">${esc(it.name)}</span><span class="saved" id="sv-${it.id}"></span></div>
-      <div class="need">${it.unit === 'done' ? 'A task: tap “Have enough” once it’s done.' : `Need about ${fmt(n)} ${esc(it.unit)} (${fmt(it.rule.amount)} ${RULE[it.rule.kind]}${it.rule.kind.endsWith('per_day') ? ' × ' + nm[it.id].days + ' days' : ''})`}</div>
+      <div class="need">${it.unit === 'done' ? 'A task: tap “Have enough” once it’s done.' : `Need about ${fmtQty(n, it.unit)} (${fmtQty(it.rule.amount, it.unit)} ${RULE[it.rule.kind]}${it.rule.kind.endsWith('per_day') ? ' × ' + nm[it.id].days + ' days' : ''})`}</div>
       ${it.notes ? `<details><summary>Why and how</summary>${esc(it.notes)} <a href="${esc(it.source)}" target="_blank" rel="noopener">Source</a></details>` : ''}
       <div class="seg">${['enough', 'some', 'none'].map(s => `<button data-s="${s}" aria-pressed="${st === s}">${{enough: 'Have enough', some: 'Some', none: 'None'}[s]}</button>`).join('')}</div>
       <div class="some ${st === 'some' ? '' : 'hidden'}">
-        <div><label>How many ${esc(it.unit)}<input type="number" min="0" step="any" class="q" value="${r.qty ?? ''}"></label></div>
+        <div><label>How many ${esc(unitFor(2, it.unit) || it.unit)}<input type="number" min="0" step="any" class="q" value="${r.qty ?? ''}"></label></div>
         <div><label>Expires<input type="date" class="e" value="${esc(r.expires || '')}"></label></div>
         <div class="loc"><label>Where<input type="text" class="l" maxlength="120" value="${esc(r.location || '')}" placeholder="garage, go bag…"></label></div>
       </div></div>`;
@@ -293,11 +325,11 @@ async function loadGaps() {
     const g = await api('gaps?' + gapQuery());
     const h = g.household;
     $('gap-head').innerHTML = `<h2 style="margin-top:0">What to get next</h2>
-      <p class="small">${g.scenarios.map(s => esc(s.name) + ' (' + s.days + ' days)').join(' + ')} · ${g.people} ${g.people === 1 ? 'person' : 'people'}${h.pets ? ' · ' + h.pets + ' pet' + (h.pets > 1 ? 's' : '') : ''} · ${new Date().toLocaleDateString()}</p>
+      <p class="small">${g.scenarios.map(s => esc(s.name) + ' (' + s.days + ' days)').join(' + ')} · ${g.people} ${g.people === 1 ? 'person' : 'people'}${h.pets ? ' · ' + h.pets + ' pet' + (h.pets === 1 ? '' : 's') : ''} · Updated ${new Date().toLocaleDateString()}</p>
       <div class="sum"><span class="pill">${g.summary.gaps} to get</span><span class="pill">${g.summary.critical_gaps} critical</span><span class="pill">${g.summary.covered} covered</span></div>`;
     const open = g.gaps.filter(x => !x.covered), done = g.gaps.filter(x => x.covered);
     const row = x => `<tr class="${x.flags.join(' ')}"><td><span class="prio ${x.priority}">${x.priority}</span> <b>${esc(x.name)}</b>${x.surveyed ? '' : ' <span class="small muted">(not answered)</span>'}${x.flags.map(f => ` <span class="flag ${f}">${f === 'expiring' ? 'soon' : f}</span>`).join('')}<div class="small muted">${esc(catName(x.category))} · <a href="${esc(x.source)}" target="_blank" rel="noopener">source</a></div></td>
-      <td class="num">${x.unit === 'done' ? 'To do' : `${fmt(x.short)} ${esc(x.unit)}<div class="small muted">have ${fmt(x.have)} of ${fmt(x.needed)}</div>`}</td></tr>`;
+      <td class="num">${x.unit === 'done' ? 'To do' : `${fmtQty(x.short, x.unit)}<div class="small muted">have ${fmt(x.have)} of ${fmt(x.needed)}</div>`}</td></tr>`;
     let html = open.length ? `<table class="gl"><thead><tr><th>Item</th><th style="text-align:right">Still need</th></tr></thead><tbody>${open.map(row).join('')}</tbody></table>`
       : '<p><b>✅ Nothing missing for this scenario.</b></p>';
     if (g.expiry_alerts.length) html += `<h2>Check dates</h2><ul>${g.expiry_alerts.map(a => `<li><span class="flag ${a.flag}">${a.flag === 'expiring' ? 'soon' : a.flag}</span> ${esc(a.name)} · ${esc(a.expires)}${a.location ? ' · ' + esc(a.location) : ''}</li>`).join('')}</ul>`;
@@ -317,7 +349,7 @@ async function loadInv() {
   for (const r of rows) {
     if (r.category !== cur) { if (cur !== null) html += '</tbody></table>'; cur = r.category; html += `<h2>${esc(catName(cur))}</h2><table class="gl"><tbody>`; }
     html += `<tr class="${r.flag || ''}"><td><b>${esc(r.name)}</b> ${r.flag ? `<span class="flag ${r.flag}">${r.flag === 'expiring' ? 'soon' : 'expired'}</span>` : ''}
-      <div class="small muted">${r.status === 'enough' ? 'Have enough' : r.status === 'none' ? 'None' : fmt(r.qty) + ' ' + esc(r.unit)}${r.expires ? ' · expires ' + esc(r.expires) : ''}${r.location ? ' · ' + esc(r.location) : ''}</div></td>
+      <div class="small muted">${r.status === 'enough' ? 'Have enough' : r.status === 'none' ? 'None' : fmtQty(r.qty, r.unit)}${r.expires ? ' · expires ' + esc(r.expires) : ''}${r.location ? ' · ' + esc(r.location) : ''}</div></td>
       <td class="num"><button class="small" data-ed="${r.id}">Edit</button> <button class="small" data-del="${r.id}">Delete</button></td></tr>`;
   }
   $('inv-list').innerHTML = html + '</tbody></table>';
@@ -376,7 +408,7 @@ async function init() {
     items().filter(i => i.category === c.id).map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</optgroup>`).join('');
   $('guide-list').innerHTML = CAT.categories.map(c => `<div class="card"><h2 style="margin-top:0">${esc(c.name)}</h2><p>${esc(c.guidance)}</p>
     <details><summary>Items (${items().filter(i => i.category === c.id).length})</summary><ul>${items().filter(i => i.category === c.id).map(i =>
-    `<li><b>${esc(i.name)}</b> · ${fmt(i.rule.amount)} ${esc(i.unit)} ${RULE[i.rule.kind]}${i.notes ? '<div class="small muted">' + esc(i.notes) + '</div>' : ''} <a class="small" href="${esc(i.source)}" target="_blank" rel="noopener">source</a></li>`).join('')}</ul></details>
+    `<li><b>${esc(i.name)}</b> · ${fmtQty(i.rule.amount, i.unit)} ${RULE[i.rule.kind]}${i.notes ? '<div class="small muted">' + esc(i.notes) + '</div>' : ''} <a class="small" href="${esc(i.source)}" target="_blank" rel="noopener">source</a></li>`).join('')}</ul></details>
     <p class="small"><a href="${esc(c.source)}" target="_blank" rel="noopener">${esc(c.source)}</a></p></div>`).join('');
   await loadInvData();
   show(HH.saved && HH.scenarios.length ? 2 : 1);

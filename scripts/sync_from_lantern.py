@@ -11,6 +11,8 @@ See docs/SYNC.md.
 import json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else "../lantern").resolve()
 DST = Path(__file__).resolve().parent.parent / "upstream"
 
@@ -197,11 +199,9 @@ def main():
     d["notes"] = {}
     d["source"] = (d.get("source") or "") + " Data (c) OpenStreetMap contributors, ODbL 1.0."
     sj.write_text(json.dumps(d, separators=(",", ":")))
-    # Pages: links to the Pi-only map page go to Routes instead.
-    for p in (DST / "web").rglob("*.html"):
-        t = p.read_text()
-        t2 = t.replace('href="/map.html"', 'href="/routes.html"')
-        if t2 != t: p.write_text(t2)
+    # Pages: drop Pi-only PDFs, hotspot addresses, and other links this edition cannot serve.
+    from portable_upstream import apply_tree
+    apply_tree(DST)
     commit = subprocess.run(["git", "-C", str(SRC), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     (DST / "UPSTREAM.json").write_text(json.dumps({"repo": "https://github.com/rhammersmith/Lantern", "commit": commit,
                                                    "files": len(copied), "places_items": [before, len(d["places"])]}, indent=1) + "\n")

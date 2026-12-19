@@ -9,7 +9,7 @@ site with:
 - **Ask, Chat and Translate**: Lantern's library-grounded assistant, a multi-turn chat page, and a translator, running on [llama.cpp](https://github.com/ggml-org/llama.cpp) with the same Gemma 4 E4B model and settings as Lantern (`-c 4096`, `--reasoning off`, vision projector). This is an optional add-on. **Chat** (`/chat.html`) keeps a conversation in the browser and can attach a photo, PDF, or text file. **Optional online mode:** add a Grok API key in **Settings**, and Grok writes Ask and Translate answers from the same library sources whenever the PC is online. It falls back to the offline model automatically (see [Online mode (Grok)](#online-mode-grok)). Chat itself stays on the offline model.
 - **Routes**: driving, walking and bike directions anywhere in California with [GraphHopper](https://github.com/graphhopper/graphhopper), plus place search and street-address search. These are optional packs.
 - **Preparedness Coach**: a household inventory and prioritized gap lists for outages and disasters, using lists from Ready.gov, CDC and NOAA.
-- **Places**: where to find medicine, water, fuel and tools around the Monterey Bay area, using OpenStreetMap data. **Guides** and **California guides** come from Lantern too.
+- **Places**: where to find medicine, water, fuel and tools around the Monterey Bay area, using OpenStreetMap data. **Guides** and **California guides** come from Lantern, rewritten so they point at the library and local cards on this drive.
 
 No installer and no admin rights are needed. Lantern only listens on this computer (`127.0.0.1`) and writes only inside its own folder.
 

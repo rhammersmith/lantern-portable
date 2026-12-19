@@ -59,11 +59,16 @@ const dark = matchMedia('(prefers-color-scheme: dark)').matches;
 const map = new maplibregl.Map({ container: 'map', center: HOME, zoom: 9.5, attributionControl: { compact: true } });
 fetch('/api/mapstyle?theme=' + (dark ? 'dark' : 'light')).then(r => r.json()).then(style => {
   const abs = u => location.origin + u;
-  style.sources.openmaptiles.tiles = style.sources.openmaptiles.tiles.map(abs);
-  style.sources.ne2_shaded.tiles = style.sources.ne2_shaded.tiles.map(abs);
-  style.sprite = abs(style.sprite); style.glyphs = abs(style.glyphs);
+  if (style.sources && style.sources.openmaptiles && style.sources.openmaptiles.tiles) {
+    style.sources.openmaptiles.tiles = style.sources.openmaptiles.tiles.map(abs);
+  }
+  if (style.sources && style.sources.ne2_shaded && style.sources.ne2_shaded.tiles) {
+    style.sources.ne2_shaded.tiles = style.sources.ne2_shaded.tiles.map(abs);
+  }
+  if (style.sprite) style.sprite = abs(style.sprite);
+  if (style.glyphs) style.glyphs = abs(style.glyphs);
   map.setStyle(style);
-});
+}).catch(() => {});
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
 function setPoint(which, lon, lat, label) {
