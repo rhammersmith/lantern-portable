@@ -146,6 +146,24 @@ def test_every_internal_href_and_src_resolves(client):
     assert broken == [], broken
 
 
+def test_chat_diagram_assets_are_served_offline(client):
+    chat = _get(client, "/chat.html")
+    assert chat.status_code == 200
+    assert 'src="/chat-diagrams.js"' in chat.text
+    assert 'src="/vendor/mermaid.min.js"' in chat.text
+    diagrams = _get(client, "/chat-diagrams.js")
+    mermaid = _get(client, "/vendor/mermaid.min.js")
+    license_txt = _get(client, "/vendor/mermaid.LICENSE.txt")
+    assert diagrams.status_code == 200
+    assert mermaid.status_code == 200
+    assert license_txt.status_code == 200
+    assert "sanitizeSvg" in diagrams.text
+    assert len(mermaid.content) > 1_000_000
+    assert b"cdn.jsdelivr.net" not in mermaid.content
+    assert b"unpkg.com" not in mermaid.content
+    assert "MIT License" in license_txt.text
+
+
 def test_legacy_pi_paths_do_not_404(client):
     for path in (
         "/california/cdc-make-water-safe-during-emergency.pdf",

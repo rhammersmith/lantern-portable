@@ -15,6 +15,7 @@ Lantern Portable (MIT) bundles the programs below in `runtime\` and `app\` of th
 | pystray | 0.19.5 | LGPL-3.0 | https://github.com/moses-palmer/pystray |
 | PyInstaller bootloader | 6.22.3 | GPL-2.0 with bootloader exception | https://github.com/pyinstaller/pyinstaller |
 | MapLibre GL JS (via Lantern) | see file header | BSD-3-Clause | https://github.com/maplibre/maplibre-gl-js |
+| Mermaid (mermaid.min.js, Chat diagrams) | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid/tree/mermaid%4013.0.0 |
 | Microsoft Visual C++ runtime DLLs (msvcp140, vcruntime140, vcruntime140_1), app-local | 14.x | Microsoft Visual C++ Redistributable license (distributable code) | https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files |
 
 The full license texts ship inside each component's folder where the upstream archive includes them (`runtime\jre\legal\`, `runtime\llama\*\LICENSE*`), and inside the Python packages' metadata in `app\`. kiwix-tools' Windows archive has no license file. Its license is GPL-3.0: https://www.gnu.org/licenses/gpl-3.0.txt

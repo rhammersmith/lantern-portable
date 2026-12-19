@@ -1,0 +1,2 @@
+# Keep the vendored Mermaid bundle byte-identical on Windows checkouts.
+portable/web/vendor/mermaid.min.js binary

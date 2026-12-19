@@ -11,7 +11,7 @@ def _extract_renderer():
     html = CHAT.read_text(encoding="utf-8")
     esc = html[html.index("const esc = "): html.index("const fmtSize")]
     render = html[html.index("function inline("): html.index("function download(")]
-    return esc + "\nlet blockId = 0; const blocks = {};\nfunction guessName(){return 'snippet.txt';}\n" + render
+    return esc + "\nlet blockId = 0; const blocks = {};\n" + render + "\nfunction guessName(){return 'snippet.txt';}\n"
 
 
 def _render(md):
@@ -53,3 +53,5 @@ def test_chat_page_escapes_before_formatting():
     assert "function renderText(" in text
     assert "inline(esc(" in text
     assert "<hr>" in text
+    assert 'src="/vendor/mermaid.min.js"' in text
+    assert 'src="/chat-diagrams.js"' in text
