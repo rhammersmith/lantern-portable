@@ -9,24 +9,26 @@ from portable.services import Llama
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_frozen_macos_app_resolves_to_folder_containing_the_bundle(monkeypatch):
-    exe = "/Volumes/USB/Lantern/Lantern.app/Contents/MacOS/Lantern"
+def test_frozen_macos_app_resolves_to_folder_containing_the_bundle(monkeypatch, tmp_path):
+    drive = tmp_path / "LanternDrive"
+    exe = drive / "Lantern.app" / "Contents" / "MacOS" / "Lantern"
+    exe.parent.mkdir(parents=True)
     monkeypatch.setattr(paths.sys, "frozen", True, raising=False)
-    monkeypatch.setattr(paths.sys, "executable", exe)
+    monkeypatch.setattr(paths.sys, "executable", str(exe))
     monkeypatch.delenv("LANTERN_HOME", raising=False)
-    assert paths._frozen_base(exe) == "/Volumes/USB/Lantern"
-    assert paths.base_dir() == "/Volumes/USB/Lantern"
+    assert paths._frozen_base(str(exe)) == str(drive)
+    assert paths.base_dir() == str(drive)
 
 
-def test_frozen_windows_exe_still_uses_the_exe_folder(monkeypatch):
-    exe = r"E:\Lantern\Lantern.exe"
+def test_frozen_windows_exe_still_uses_the_exe_folder(monkeypatch, tmp_path):
+    drive = tmp_path / "LanternDrive"
+    drive.mkdir()
+    exe = drive / "Lantern.exe"
     monkeypatch.delenv("LANTERN_HOME", raising=False)
-    # _frozen_base is separator-agnostic enough for a POSIX test host: no .app in the path.
-    assert paths._frozen_base("/mnt/usb/Lantern/Lantern.exe") == "/mnt/usb/Lantern"
+    assert paths._frozen_base(str(exe)) == str(drive)
     monkeypatch.setattr(paths.sys, "frozen", True, raising=False)
-    monkeypatch.setattr(paths.sys, "executable", "/mnt/usb/Lantern/Lantern.exe")
-    assert paths.base_dir() == "/mnt/usb/Lantern"
-    assert exe.endswith("Lantern.exe")
+    monkeypatch.setattr(paths.sys, "executable", str(exe))
+    assert paths.base_dir() == str(drive)
 
 
 def test_lantern_home_overrides_bundle_path(monkeypatch, tmp_path):

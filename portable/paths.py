@@ -18,11 +18,14 @@ def platform_id():
 def _frozen_base(executable):
     """Folder that holds the portable layout. A frozen Lantern.app lives one level above the .app bundle."""
     exe = os.path.abspath(executable)
-    parts = exe.split(os.sep)
-    for i, part in enumerate(parts):
-        if part.endswith(".app"):
-            root = os.sep.join(parts[:i])
-            return root if root else os.sep
+    cur = exe
+    while True:
+        if cur.endswith(".app"):
+            return os.path.dirname(cur)
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
     return os.path.dirname(exe)
 
 
