@@ -25,6 +25,15 @@
   .code .bar span { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .code .bar button { min-height: 32px; padding: 4px 10px; font-size: 13px; border-radius: 8px; }
   .code pre { margin: 0; padding: 10px 12px; overflow-x: auto; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--card); }
+  .diagram { margin: 8px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+  .diagram .bar { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; background: var(--chip); font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .diagram .bar span { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .diagram .bar button { min-height: 32px; padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+  .diagram .view { padding: 10px; overflow: auto; max-height: 70vh; background: var(--card); }
+  .diagram .view svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .diagram pre.src { margin: 0; padding: 10px 12px; overflow-x: auto; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--card); border-top: 1px solid var(--line); }
+  .diagram.ready:not(.show-src) pre.src { display: none; }
+  .diagram:not(.ready) .view { display: none; }
   .files { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
   .chipf { display: inline-flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13.5px; text-decoration: none; color: var(--ink); max-width: 100%; }
   .chipf b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
@@ -80,6 +89,8 @@
   <p class="note">This is an offline AI. It can be wrong, especially about facts, numbers and medicine. For those, use <a href="/ask.html">Ask</a>, which answers from the library with sources. Photos use the vision projector when that file is installed with the model. Attached files stay in this drive's temporary folder for 7 days. This chat is saved only in this browser.</p>
 </main>
 <footer><a href="/">Home</a></footer>
+<script src="/chat-diagrams.js"></script>
+<script src="/vendor/mermaid.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'lantern.chat.v1';
@@ -87,7 +98,7 @@ const KIND_LABEL = {ask: "Ask", chat: "Chat", translate: "Translate", "translate
 const EXT = {python:'py', py:'py', powershell:'ps1', ps1:'ps1', javascript:'js', js:'js', typescript:'ts', ts:'ts', json:'json',
   html:'html', css:'css', sql:'sql', yaml:'yml', yml:'yml', toml:'toml', ini:'ini', c:'c', cpp:'cpp', 'c++':'cpp', go:'go', rust:'rs',
   java:'java', ruby:'rb', php:'php', perl:'pl', lua:'lua', bat:'bat', csv:'csv', markdown:'md', md:'md',
-  xml:'xml', text:'txt', txt:'txt'};
+  xml:'xml', text:'txt', txt:'txt', mermaid:'mmd', svg:'svg'};
 
 let chat = load();
 let pending = [];
@@ -154,6 +165,23 @@ function guessName(lang, before, n) {
   const ext = EXT[(lang || '').toLowerCase()] || 'txt';
   return `lantern-${n}.${ext}`;
 }
+function fenceLang(lang) {
+  return String(lang || '').trim().split(/\s+/)[0].toLowerCase();
+}
+function codeBlock(name, code, open, id) {
+  return `<div class="code"><div class="bar"><span>${esc(name)}${open ? ' · writing…' : ''}</span>` +
+         (open ? '' : `<button type="button" data-copy="${id}">Copy</button><button type="button" data-dl="${id}">Download</button>`) +
+         `</div><pre>${esc(code)}</pre></div>`;
+}
+function diagramBlock(kind, name, code, id) {
+  const label = kind === 'svg' ? 'SVG diagram' : 'Mermaid diagram';
+  return `<div class="diagram" data-kind="${kind}" data-id="${id}"><div class="bar"><span>${esc(label)}</span>` +
+         `<button type="button" data-src="${id}">Source</button>` +
+         `<button type="button" data-copy="${id}">Copy</button>` +
+         `<button type="button" data-dl-svg="${id}" hidden>Download SVG</button>` +
+         `<button type="button" data-dl="${id}">Download</button>` +
+         `</div><div class="view" role="img" aria-label="${esc(label)}"></div><pre class="src">${esc(code)}</pre></div>`;
+}
 function render(md, streaming) {
   const parts = md.split(/```/);
   let html = '', n = 0;
@@ -163,11 +191,14 @@ function render(md, streaming) {
     const lang = nl >= 0 ? parts[i].slice(0, nl).trim() : '';
     const code = (nl >= 0 ? parts[i].slice(nl + 1) : parts[i]).replace(/\n$/, '');
     const open = streaming && i === parts.length - 1;
-    const name = guessName(lang, parts[i - 1] || '', ++n);
-    const id = 'b' + (++blockId); blocks[id] = {code, name};
-    html += `<div class="code"><div class="bar"><span>${esc(name)}${open ? ' · writing…' : ''}</span>` +
-            (open ? '' : `<button type="button" data-copy="${id}">Copy</button><button type="button" data-dl="${id}">Download</button>`) +
-            `</div><pre>${esc(code)}</pre></div>`;
+    const kind = fenceLang(lang);
+    const name = guessName(kind, parts[i - 1] || '', ++n);
+    const id = 'b' + (++blockId); blocks[id] = {code, name, kind};
+    if (!open && (kind === 'mermaid' || (kind === 'svg' && /<svg[\s>]/i.test(code) && /<\/svg>/i.test(code)))) {
+      html += diagramBlock(kind, name, code, id);
+    } else {
+      html += codeBlock(name, code, open, id);
+    }
   }
   return html;
 }
@@ -179,9 +210,58 @@ function download(name, text) {
 }
 document.addEventListener('click', async e => {
   const c = e.target.closest('[data-copy]'), d = e.target.closest('[data-dl]');
+  const srcBtn = e.target.closest('[data-src]'), svgBtn = e.target.closest('[data-dl-svg]');
   if (c) { const b = blocks[c.dataset.copy]; try { await navigator.clipboard.writeText(b.code); c.textContent = 'Copied'; } catch (_) { c.textContent = 'Select and copy'; } setTimeout(() => c.textContent = 'Copy', 1500); }
   if (d) { const b = blocks[d.dataset.dl]; download(b.name, b.code + '\n'); }
+  if (srcBtn) {
+    const box = srcBtn.closest('.diagram');
+    if (box) { box.classList.toggle('show-src'); srcBtn.textContent = box.classList.contains('show-src') ? 'Hide source' : 'Source'; }
+  }
+  if (svgBtn) {
+    const box = svgBtn.closest('.diagram');
+    const svg = box && box.querySelector('.view svg');
+    if (svg) {
+      const base = String((blocks[svgBtn.dataset.dlSvg] || {}).name || 'lantern-diagram').replace(/\.[^.]+$/, '') || 'lantern-diagram';
+      download(base + '.svg', svg.outerHTML + '\n');
+    }
+  }
 });
+let hydrateGen = 0;
+const diagramCache = {};
+async function hydrateDiagrams(root) {
+  const gen = ++hydrateGen;
+  const api = window.LanternDiagrams;
+  if (!api || !root) return;
+  const nodes = [...root.querySelectorAll('.diagram')];
+  for (const el of nodes) {
+    if (gen !== hydrateGen) return;
+    const b = blocks[el.dataset.id];
+    if (!b) continue;
+    const key = b.kind + '\n' + b.code;
+    try {
+      let svg = diagramCache[key];
+      if (svg === false) throw new Error('cached failure');
+      if (!svg) {
+        if (b.kind === 'svg') {
+          svg = api.sanitizeSvg(b.code);
+          if (!svg) throw new Error('unsafe or invalid svg');
+        } else {
+          svg = await api.renderMermaid(b.code);
+        }
+        diagramCache[key] = svg;
+      }
+      if (gen !== hydrateGen || !el.isConnected) return;
+      el.querySelector('.view').innerHTML = svg;
+      el.classList.add('ready');
+      const dl = el.querySelector('[data-dl-svg]');
+      if (dl) dl.hidden = false;
+    } catch (err) {
+      diagramCache[key] = false;
+      el.classList.remove('ready');
+      el.classList.add('failed');
+    }
+  }
+}
 function fileChips(files, removable) {
   return (files || []).map((f, i) => removable
     ? `<span class="chipf">${fileIcon(f.kind)} <b>${esc(f.name)}</b> <span class="muted">${fmtSize(f.size)}</span><button type="button" data-rm="${i}" aria-label="Remove">x</button></span>`
@@ -199,12 +279,14 @@ function msgHtml(m, streaming) {
 function draw() {
   $('log').innerHTML = chat.map(m => msgHtml(m, false)).join('');
   $('empty').classList.toggle('hidden', chat.length > 0);
+  hydrateDiagrams($('log'));
 }
 function drawLast(streaming) {
   const nodes = $('log').children; const m = chat[chat.length - 1];
   const html = msgHtml(m, streaming);
   if (nodes.length === chat.length) nodes[nodes.length - 1].outerHTML = html; else $('log').insertAdjacentHTML('beforeend', html);
   $('empty').classList.add('hidden');
+  hydrateDiagrams($('log').lastElementChild || $('log'));
 }
 function drawPending() {
   $('pending').innerHTML = fileChips(pending, true);
