@@ -1,5 +1,5 @@
 {
-  "_comment": "Pinned third-party runtimes for the Windows build. tools/fetch_runtimes.py checks every sha256. Bump versions here (and the checksums) to update.",
+  "_comment": "Pinned third-party runtimes. tools/fetch_runtimes.py checks every sha256. 'runtimes' is the Windows win64 set (kept for in-place upgrades and the packs workflow). platforms.macos-arm64 is the Apple Silicon set. GraphHopper's jar is shared. Bump versions here (and the checksums) to update.",
   "runtimes": [
     {"id": "kiwix", "version": "3.8.1", "license": "GPL-3.0", "source": "https://github.com/kiwix/kiwix-tools/tree/3.8.1",
      "url": "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-x86_64-3.8.1.zip",
@@ -19,6 +19,24 @@
      "url": "https://repo1.maven.org/maven2/com/graphhopper/graphhopper-web/11.1/graphhopper-web-11.1.jar",
      "sha256": "8462f758d9ea49edaded557cec5c687a0a24f004ec371cd4daaeb0534824ea33", "dest": "graphhopper/graphhopper-web.jar", "file": true}
   ],
+  "platforms": {
+    "win64": "runtimes",
+    "macos-arm64": [
+      {"id": "kiwix", "version": "3.8.1", "license": "GPL-3.0", "source": "https://github.com/kiwix/kiwix-tools/tree/3.8.1",
+       "url": "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_macos-arm64-3.8.1.tar.gz",
+       "sha256": "222e8398ca50ac005a7e92cf0116e0c83e3c44c79cab0bb7f6537943d517e8d3", "dest": "macos-arm64/kiwix", "strip": 1},
+      {"id": "llama-metal", "version": "b13039", "license": "MIT", "source": "https://github.com/ggml-org/llama.cpp/tree/b13039",
+       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13039/llama-b13039-bin-macos-arm64.tar.gz",
+       "sha256": "22eb455b4d87560774477f0e52eb1e1bd44888e1775a14d77c4748a198f45741", "dest": "macos-arm64/llama/metal", "strip": 1,
+       "keep": ["llama-server", "*.dylib", "LICENSE*"]},
+      {"id": "jre", "version": "21.0.13.1+2", "license": "GPL-2.0-with-classpath-exception", "source": "https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2",
+       "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_aarch64_mac_hotspot_21.0.13.1_2.tar.gz",
+       "sha256": "848feb1906c7de79de4f8391636042193fbd46eff86e26299506c4656f62c260", "dest": "macos-arm64/jre", "strip": 1},
+      {"id": "graphhopper", "version": "11.1", "license": "Apache-2.0", "source": "https://github.com/graphhopper/graphhopper/tree/11.1",
+       "url": "https://repo1.maven.org/maven2/com/graphhopper/graphhopper-web/11.1/graphhopper-web-11.1.jar",
+       "sha256": "8462f758d9ea49edaded557cec5c687a0a24f004ec371cd4daaeb0534824ea33", "dest": "graphhopper/graphhopper-web.jar", "file": true}
+    ]
+  },
   "test_assets": [
     {"id": "small.zim", "license": "openZIM test suite (GPL-3.0 repo, test data)",
      "url": "https://raw.githubusercontent.com/openzim/zim-testing-suite/2edf72096208e60c82b6ebbe313baa552cc6af52/data/withns/small.zim",

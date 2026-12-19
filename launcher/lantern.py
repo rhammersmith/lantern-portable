@@ -1,8 +1,9 @@
-"""Lantern.exe: start the local services, open the browser, sit in the tray, stop everything on Quit.
+"""Lantern.exe / Lantern.app: start the local services, open the browser, sit in the tray or menu bar, stop everything on Quit.
 
-  Lantern.exe                 normal start (tray icon)
-  Lantern.exe --headless      no tray icon (used by the CI smoke test); stop with Ctrl+C or POST /api/portable/quit
-  Lantern.exe --no-browser    don't open the browser
+  Lantern.exe                 normal start (Windows tray icon)
+  Lantern.app                 normal start (macOS menu-bar icon)
+  --headless                  no tray icon (used by the CI smoke test); stop with Ctrl+C or POST /api/portable/quit
+  --no-browser                don't open the browser
 """
 import argparse, json, logging, logging.handlers, os, secrets, signal, sys, threading, time, webbrowser
 
@@ -130,7 +131,15 @@ def make_tray(url, mgr, stop):
         return pystray.MenuItem(lambda _i, s=s: f"{s.title}: {STATE_TEXT.get(s.state, s.state)}", None, enabled=False)
 
     def open_dir(p):
-        return lambda *_: os.startfile(p) if hasattr(os, "startfile") else webbrowser.open("file://" + p)
+        def _open(*_):
+            if hasattr(os, "startfile"):
+                os.startfile(p)
+            elif sys.platform == "darwin":
+                import subprocess
+                subprocess.Popen(["open", p])
+            else:
+                webbrowser.open("file://" + p)
+        return _open
 
     menu = pystray.Menu(
         pystray.MenuItem("Open Lantern", lambda *_: webbrowser.open(url), default=True),
