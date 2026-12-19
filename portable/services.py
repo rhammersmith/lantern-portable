@@ -1,5 +1,5 @@
 """Start, watch and stop the local helper programs. Everything listens on 127.0.0.1 only, on ports picked at start."""
-import logging, os, socket, subprocess, threading, time, urllib.request
+import logging, os, signal, socket, subprocess, threading, time, urllib.request
 
 from . import library, models, paths, winsys
 
@@ -26,6 +26,33 @@ def http_ok(url, timeout=3):
             return 200 <= r.status < 300
     except Exception:
         return False
+
+
+def _stop_process(p):
+    """Ask a helper to exit, then kill it. Unix helpers run in their own session so the group can be signaled."""
+    if os.name != "nt":
+        try:
+            os.killpg(p.pid, signal.SIGTERM)
+        except OSError:
+            p.terminate()
+    else:
+        p.terminate()
+    try:
+        p.wait(10)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    if os.name != "nt":
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            p.kill()
+    else:
+        p.kill()
+    try:
+        p.wait(5)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 class Service:
@@ -66,9 +93,16 @@ class Service:
             logf.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} start: {' '.join(cmd)}\n".encode())
             logf.flush()
             env = dict(os.environ, TMP=paths.TMP, TEMP=paths.TMP, TMPDIR=paths.TMP)
+            if paths.platform_id() == "macos-arm64" and cmd and os.path.dirname(cmd[0]):
+                libdir = os.path.dirname(cmd[0])
+                prev = env.get("DYLD_LIBRARY_PATH", "")
+                env["DYLD_LIBRARY_PATH"] = libdir + ((":" + prev) if prev else "")
+            popen_kw = dict(cwd=self.cwd(), stdout=logf, stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, env=env, creationflags=winsys.NO_WINDOW)
+            if os.name != "nt":
+                popen_kw["start_new_session"] = True
             try:
-                self.proc = subprocess.Popen(cmd, cwd=self.cwd(), stdout=logf, stderr=subprocess.STDOUT,
-                                             stdin=subprocess.DEVNULL, env=env, creationflags=winsys.NO_WINDOW)
+                self.proc = subprocess.Popen(cmd, **popen_kw)
             except OSError as e:
                 self.state, self.detail = "failed", f"Could not start: {e}"; logf.close(); return
             finally:
@@ -107,13 +141,7 @@ class Service:
             if self.state != "not_installed":
                 self.state, self.detail = "stopped", ""
             if p and p.poll() is None:
-                p.terminate()
-                try:
-                    p.wait(10)
-                except subprocess.TimeoutExpired:
-                    p.kill()
-                    try: p.wait(5)
-                    except subprocess.TimeoutExpired: pass
+                _stop_process(p)
             self.mgr.notify()
 
     def restart(self):
@@ -128,7 +156,8 @@ class Kiwix(Service):
 
     def not_installed_text(self):
         if not os.path.exists(paths.runtime_exe("kiwix", "kiwix-serve")):
-            return "kiwix-serve is missing from runtime/kiwix."
+            where = "runtime/macos-arm64/kiwix" if paths.platform_id() == "macos-arm64" else "runtime/kiwix"
+            return f"kiwix-serve is missing from {where}."
         return "No books yet. Open Downloads to add some."
 
     def command(self):
@@ -157,10 +186,24 @@ class Llama(Service):
         return os.path.exists(self.files()[0])
 
     def exe(self, backend):
-        return paths.runtime_exe("llama", backend, "llama-server")
+        return paths.llama_server(backend)
 
     def pick_backend(self):
         want = paths.settings().get("ai_backend", "auto")
+        if paths.platform_id() == "macos-arm64":
+            # One Metal-capable binary. auto/metal offload to the GPU; cpu keeps layers on the CPU.
+            if not os.path.exists(self.exe("metal")):
+                return None
+            if want == "cpu":
+                order = ["cpu"]
+            elif want == "metal" or want == "auto" or want == "vulkan":
+                order = ["metal", "cpu"]
+            else:
+                order = ["metal", "cpu"]
+            for b in order:
+                if b not in self.tried:
+                    return b
+            return None
         order = ["vulkan", "cpu"] if want == "vulkan" or (want == "auto" and winsys.has_vulkan()) else ["cpu"]
         for b in order:
             if b not in self.tried and os.path.exists(self.exe(b)):
@@ -178,7 +221,8 @@ class Llama(Service):
             return note
         if not self.model_installed():
             return "The AI model isn't installed. Open Downloads → Add-ons (about 5 GB)."
-        return "llama-server is missing from runtime/llama."
+        where = "runtime/macos-arm64/llama" if paths.platform_id() == "macos-arm64" else "runtime/llama"
+        return f"llama-server is missing from {where}."
 
     def command(self):
         s = paths.settings()
@@ -191,8 +235,10 @@ class Llama(Service):
             cmd += ["-md", draft, "--spec-type", "draft-mtp"]
         if int(s.get("threads") or 0) > 0:
             cmd += ["-t", str(int(s["threads"]))]
-        if self.backend == "vulkan":
+        if self.backend in ("vulkan", "metal"):
             cmd += ["-ngl", "99"]
+        elif self.backend == "cpu" and paths.platform_id() == "macos-arm64":
+            cmd += ["-ngl", "0"]
         return cmd
 
     def health_url(self):
@@ -207,6 +253,11 @@ class Llama(Service):
         elif self.backend == "vulkan":
             log.info("AI: Vulkan build failed, falling back to the CPU build")
             self.tried.add("vulkan"); self.backend = self.pick_backend(); self.use_draft = True
+            if not self.backend:
+                return False
+        elif self.backend == "metal":
+            log.info("AI: Metal offload failed, falling back to CPU layers")
+            self.tried.add("metal"); self.backend = self.pick_backend(); self.use_draft = True
             if not self.backend:
                 return False
         else:
@@ -240,18 +291,23 @@ class Embed(Service):
     def installed(self):
         info = models.select_ai(paths.settings(), paths.MODELS, 0)
         self.model_path = info.get("embed") or ""
-        cpu = paths.runtime_exe("llama", "cpu", "llama-server")
-        vulkan = paths.runtime_exe("llama", "vulkan", "llama-server")
-        if os.path.exists(cpu):
-            self.exe_path, self._ngl = cpu, []
+        if paths.platform_id() == "macos-arm64":
+            metal = paths.llama_server("metal")
+            self.exe_path, self._ngl = metal, ["-ngl", "0"]
         else:
-            self.exe_path, self._ngl = vulkan, ["-ngl", "0"]
+            cpu = paths.runtime_exe("llama", "cpu", "llama-server")
+            vulkan = paths.runtime_exe("llama", "vulkan", "llama-server")
+            if os.path.exists(cpu):
+                self.exe_path, self._ngl = cpu, []
+            else:
+                self.exe_path, self._ngl = vulkan, ["-ngl", "0"]
         return bool(self.model_path and os.path.isfile(self.model_path) and os.path.exists(self.exe_path))
 
     def not_installed_text(self):
         if not self.model_path:
             return "Optional. Copy a Qwen3-Embedding-0.6B GGUF into data/models to re-rank Ask. Keyword search is used until then."
-        return "llama-server is missing from runtime/llama."
+        where = "runtime/macos-arm64/llama" if paths.platform_id() == "macos-arm64" else "runtime/llama"
+        return f"llama-server is missing from {where}."
 
     def command(self):
         # --alias embed matches the name Ask sends. --pooling last is what Qwen3-Embedding expects.

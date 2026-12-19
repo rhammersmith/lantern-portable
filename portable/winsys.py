@@ -99,9 +99,31 @@ def filesystem_type(path):
                 dev, mnt, typ = line.split()[:3]
                 if os.path.abspath(path).startswith(mnt) and len(mnt) > len(best):
                     best, fs = mnt, typ
-        return fs
+        if fs:
+            return fs
     except OSError:
-        return ""
+        pass
+    if sys_platform_darwin():
+        try:
+            out = subprocess.check_output(["mount"], text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        best, fs = "", ""
+        target = os.path.abspath(path)
+        for line in out.splitlines():
+            # /dev/disk2s1 on /Volumes/USB (exfat, local, nodev, nosuid, noowners)
+            if " on " not in line or " (" not in line:
+                continue
+            mnt = line.split(" on ", 1)[1].rsplit(" (", 1)[0]
+            typ = line.rsplit(" (", 1)[1].split(",", 1)[0].strip()
+            if target.startswith(mnt) and len(mnt) > len(best):
+                best, fs = mnt, typ
+        return fs
+    return ""
+
+
+def sys_platform_darwin():
+    return os.uname().sysname == "Darwin" if hasattr(os, "uname") else False
 
 
 def has_vulkan():

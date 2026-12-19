@@ -5,7 +5,7 @@ Lantern Portable (MIT) bundles the programs below in `runtime\` and `app\` of th
 | Component | Version | License | Source |
 |---|---|---|---|
 | kiwix-tools (kiwix-serve, kiwix-manage, kiwix-search) incl. libkiwix, libzim, ICU | 3.8.1 | GPL-3.0-or-later (ICU: Unicode License) | https://github.com/kiwix/kiwix-tools/tree/3.8.1 , https://github.com/kiwix/libkiwix , https://github.com/openzim/libzim |
-| llama.cpp (llama-server, ggml), CPU and Vulkan builds | b13039 | MIT (LLVM OpenMP runtime: Apache-2.0 with LLVM exception) | https://github.com/ggml-org/llama.cpp/tree/b13039 |
+| llama.cpp (llama-server, ggml), Windows CPU and Vulkan builds, Mac Metal build | b13039 | MIT (LLVM OpenMP runtime: Apache-2.0 with LLVM exception) | https://github.com/ggml-org/llama.cpp/tree/b13039 |
 | GraphHopper (graphhopper-web) | 11.1 | Apache-2.0 | https://github.com/graphhopper/graphhopper/tree/11.1 |
 | Eclipse Temurin JRE | 21.0.13.1+2 | GPL-2.0 with Classpath Exception | https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2 |
 | CPython | 3.12 | PSF-2.0 | https://www.python.org |

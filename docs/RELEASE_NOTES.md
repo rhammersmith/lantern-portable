@@ -1,4 +1,6 @@
-Lantern Portable for Windows 10/11 (64-bit): an offline library, AI assistant, Preparedness Coach and router that run from a thumb drive. Nothing is installed on the PC.
+Lantern Portable for Windows 10/11 (64-bit) and Apple Silicon Macs: an offline library, AI assistant, Preparedness Coach and router that run from a thumb drive. Nothing is installed on the computer.
+
+**macOS Apple Silicon beta:** download `Lantern-Portable-<version>-macos-arm64.zip`, unzip it, then run `xattr -cr Lantern.app` once to clear Gatekeeper quarantine on this ad-hoc signed Stage 1 build. Double-click **Lantern.app**. The Metal llama.cpp build uses the GPU by default. `Lantern.exe` and `Lantern.app` can share one drive folder and one `data/` directory.
 
 **New in v0.4.2: dead links fixed, UI fixes, link-check test**
 - **Dead links fixed:** all 35 guide, Spanish guide, and California links that pointed at `/california/*.pdf` files (not included in the portable edition) now open local guides, the rewritten `/california/` index, or the Library. Old PDF URLs redirect to `/california/`. Dead `/technical/` and `/books/` links, including the one Handbooks used to load its list, now redirect to working pages. The typo "Example County County" is fixed. The sync script reapplies these rewrites, so a future sync from Lantern will not bring the dead links back.

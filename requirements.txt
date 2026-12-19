@@ -8,3 +8,5 @@ lxml==6.2.1
 pillow==13.0.0
 pillow-heif==1.9.0
 pystray==0.19.5
+pyobjc-framework-Cocoa>=11.1; sys_platform == "darwin"
+pyobjc-framework-Quartz>=11.1; sys_platform == "darwin"

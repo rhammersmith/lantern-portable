@@ -1,2 +1,2 @@
-"""Lantern Portable: the Lantern offline knowledge box as a Windows app that runs from a thumb drive."""
+"""Lantern Portable: the Lantern offline knowledge box as a thumb-drive app for Windows and Apple Silicon Macs."""
 __version__ = "0.4.2"

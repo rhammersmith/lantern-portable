@@ -1,7 +1,7 @@
 # Lantern Portable
 
-Lantern Portable is the Windows thumb-drive edition of [Lantern](https://github.com/rhammersmith/Lantern), an offline
-knowledge box for emergencies. Unzip it onto a USB drive, double-click **Lantern.exe**, and your browser opens a local
+Lantern Portable is the thumb-drive edition of [Lantern](https://github.com/rhammersmith/Lantern), an offline
+knowledge box for emergencies. Unzip it onto a USB drive, double-click **Lantern.exe** on Windows or **Lantern.app** on an Apple Silicon Mac, and your browser opens a local
 site with:
 
 - **Library**: offline books served by `kiwix-serve`. The Windows release zip includes the Lantern core library, 12 native reference packs (about 138 MB) in `data\zims`. Wikipedia, maps, and other books still come from the [Kiwix](https://kiwix.org) catalog.
@@ -36,11 +36,12 @@ No installer and no admin rights are needed. Lantern only listens on this comput
 | | Minimum | Recommended |
 |---|---|---|
 | Windows | 10 or 11, 64-bit (x64) | |
+| Mac | Apple Silicon (M1 or later), macOS 14 or later recommended | Stage 1 beta: ad-hoc signed `Lantern.app` |
 | RAM | 4 GB (library, routes, Coach, and Gemma 3 1B) | **8 GB minimum for Gemma 4 E4B; 16 GB recommended.** Under 6.5 GB, Lantern uses Gemma 3 1B. 32 GB lets Lantern use Gemma 4 26B-A4B when that model is on the drive |
 | Drive | 1 GB for the app; add space for books and add-ons | 64 GB or more, USB 3 |
 | Internet | Only for the AI model, extra books, and add-ons. The release zip already has the core library. | |
 
-The AI uses the CPU by default. If the PC has a Vulkan-capable GPU driver, Lantern tries the Vulkan build first and falls back to the CPU build if that fails.
+On Windows the AI uses the CPU by default. If the PC has a Vulkan-capable GPU driver, Lantern tries the Vulkan build first and falls back to the CPU build if that fails. On Apple Silicon, Lantern starts the Metal build of `llama-server` with GPU offload on (`-ngl 99`) and falls back to CPU layers if Metal fails.
 
 ## Format the drive as exFAT
 
@@ -48,10 +49,11 @@ Use **exFAT**, not FAT32. FAT32 can't hold files over 4 GB, and the AI model (4.
 
 ## First run
 
-1. Download `Lantern-Portable-<version>-win64.zip` from [Releases](https://github.com/rhammersmith/lantern-portable/releases), or the latest build artifact from [Actions](https://github.com/rhammersmith/lantern-portable/actions).
-2. Unzip it to the drive. You get a `Lantern` folder.
-3. Open the folder and double-click **Lantern.exe**. The first time, Windows SmartScreen may say *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
-4. Your browser opens `http://127.0.0.1:8470/`, or another free port if 8470 is taken. A Lantern icon also appears in the tray at the bottom right, with Open, Downloads, Status, service status, Open data folder, Open logs folder and **Quit Lantern**.
+1. Download `Lantern-Portable-<version>-win64.zip` or `Lantern-Portable-<version>-macos-arm64.zip` from [Releases](https://github.com/rhammersmith/lantern-portable/releases), or the latest build artifact from [Actions](https://github.com/rhammersmith/lantern-portable/actions).
+2. Unzip it to the drive. You get a `Lantern` folder. You can copy both zips into the same folder: `Lantern.exe` and `Lantern.app` share `data/`, and each platform keeps its own helpers under `runtime/`.
+3. Windows: open the folder and double-click **Lantern.exe**. The first time, Windows SmartScreen may say *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
+   Mac (Stage 1 ad-hoc signed beta): Gatekeeper will block a downloaded app. In Terminal, `cd` to the `Lantern` folder and run `xattr -cr Lantern.app`, then double-click **Lantern.app**.
+4. Your browser opens `http://127.0.0.1:8470/`, or another free port if 8470 is taken. A Lantern icon also appears in the Windows tray (bottom right) or the Mac menu bar, with Open, Downloads, Status, service status, Open data folder, Open logs folder and **Quit Lantern**.
 5. The release zip already has the core library in `data\zims` (12 books, about 138 MB). **Library** works as soon as Lantern opens. The home page does not ask you to download those books again. If the drive has no AI model yet, **first-run setup** reads this PC's RAM and the free space on the drive and offers the model that fits. **Skip / I'm offline** dismisses that guide (saved on the drive). A drive with no books at all (a build from source, or a copy with `data\zims` emptied) offers the same 12 packs from setup. Once a model is installed, the normal home page is what you see. Wikipedia, maps, and other Kiwix books stay optional.
 6. Open **Downloads**:
    - **Recommended** starts with the **core library**: each pack shows **Installed** when the file is already in `data\zims`. **Verify SHA-256** checks the files against `lantern_core_library.json`. Missing packs download from the [`library-2026-12` release](https://github.com/rhammersmith/lantern-portable/releases/tag/library-2026-12). Below that is an optional set of Kiwix books.
@@ -75,16 +77,19 @@ Running Lantern.exe a second time just opens the browser to the copy that's alre
 
 ```
 Lantern\
-  Lantern.exe            tray launcher (PyInstaller, windowed)
-  build-routes.cmd       optional: build a routing graph from any .osm.pbf with the bundled Java
+  Lantern.exe            Windows tray launcher (PyInstaller, windowed)
+  Lantern.app            Mac menu-bar launcher (optional; can sit beside Lantern.exe)
+  build-routes.cmd       Windows: build a routing graph from any .osm.pbf with the bundled Java
+  build-routes.command   Mac: the same helper
   README.txt
-  app\                   Python runtime + Lantern's web app (upstream\), portable pages, licenses\
+  app\                   Windows Python runtime + Lantern's web app (upstream\), portable pages, licenses\
   runtime\
-    kiwix\               kiwix-serve, kiwix-manage 3.8.1
-    llama\cpu\           llama-server b13039 (CPU)
-    llama\vulkan\        llama-server b13039 (Vulkan)
-    jre\                 Eclipse Temurin 21 JRE
-    graphhopper\         graphhopper-web 11.1 jar
+    kiwix\               Windows kiwix-serve, kiwix-manage 3.8.1
+    llama\cpu\           Windows llama-server b13039 (CPU)
+    llama\vulkan\        Windows llama-server b13039 (Vulkan)
+    jre\                 Windows Eclipse Temurin 21 JRE
+    macos-arm64\         Mac helpers (kiwix, llama/metal, jre); kept apart from the Windows files
+    graphhopper\         graphhopper-web 11.1 jar (shared)
     VERSIONS.json
   data\                  everything you add (created on first run)
     zims\                books (.zim). The release zip already contains the 12 core-library packs.
@@ -99,7 +104,7 @@ Lantern\
   logs\                  lantern.log, library.log, ai.log, routes.log, graphhopper.log
 ```
 
-Everything uses paths relative to `Lantern.exe`. `TEMP` and `TMP` point to `data\tmp`, and Java's temp directory does too.
+Everything uses paths relative to the folder that holds `Lantern.exe` or `Lantern.app`. `TEMP` and `TMP` point to `data\tmp`, and Java's temp directory does too. Unzipping a newer Windows build over v0.4.1 or v0.4.2 still finds the helpers in `runtime\kiwix`, `runtime\llama` and `runtime\jre`.
 
 ### settings.json
 
@@ -115,7 +120,7 @@ Everything uses paths relative to `Lantern.exe`. `TEMP` and `TMP` point to `data
 
 Online mode adds `grok_api_key`, `online_mode` (`auto` or `offline`) and `grok_model` (default `grok-4.7`). These are set on the **Settings** page (see below).
 
-`ai_backend` can be `auto`, `cpu` or `vulkan`. If the MTP draft model (used to speed up answers) fails, Lantern restarts the AI without it.
+`ai_backend` can be `auto`, `cpu`, `vulkan` (Windows) or `metal` (Mac). If the MTP draft model (used to speed up answers) fails, Lantern restarts the AI without it.
 
 `model_tier` can be `auto` (the default), `light`, `e4b`, or `26b`.
 
@@ -149,7 +154,7 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 ## Routes and addresses
 
 - **Routes pack (recommended)**: a prebuilt GraphHopper 11.1 graph for California, with car, foot and bike profiles plus contraction hierarchies, the same setup as Lantern. It also includes the place-search index. The [packs workflow](.github/workflows/packs.yml) builds it from the Geofabrik California extract and publishes it to the [`packs-california` release](https://github.com/rhammersmith/lantern-portable/releases/tag/packs-california). Install it from Downloads → Add-ons.
-- **Build it yourself**: `build-routes.cmd C:\path\california-latest.osm.pbf` builds `data\maps\graph-california` with the bundled Java. Quit Lantern first. California needs about 6 GB of free RAM and 20 to 60 minutes. For another region, run `build-routes.cmd oregon-latest.osm.pbf oregon 8g`, which also points Lantern at the new graph. Place search for other regions needs the Linux build step (see [docs/PACKS.md](docs/PACKS.md)).
+- **Build it yourself**: `build-routes.cmd C:\path\california-latest.osm.pbf` on Windows, or `./build-routes.command california-latest.osm.pbf` on a Mac, builds `data\maps\graph-california` with the bundled Java. Quit Lantern first. California needs about 6 GB of free RAM and 20 to 60 minutes. For another region, run `build-routes.cmd oregon-latest.osm.pbf oregon 8g` (or the `.command` helper), which also points Lantern at the new graph. Place search for other regions needs the Linux build step (see [docs/PACKS.md](docs/PACKS.md)).
 - **Address pack**: California street addresses from OpenStreetMap, built with Lantern's `build_address_index.py`. Lantern on the Pi also merges government address files (NAD, county open data). Those are left out of the published pack, but [docs/PACKS.md](docs/PACKS.md) explains how to add the clearly free ones.
 - **Map background**: the Routes page draws its map from a Kiwix maps ZIM if one is installed, for example `maps_en_united-states-of-america`, which is about 16.6 GB and is listed under Recommended. Without one, routes still work on a plain background.
 
@@ -162,7 +167,7 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 
 ## Known limits
 
-- **SmartScreen and antivirus**: Lantern.exe is unsigned, and PyInstaller apps are sometimes flagged by antivirus heuristics as false positives. The build is reproducible from this repo's GitHub Actions workflow, and the release lists SHA-256 checksums.
+- **SmartScreen, Gatekeeper, and antivirus**: Lantern.exe is unsigned, and the Stage 1 Mac beta is only ad-hoc signed. Clear quarantine with `xattr -cr Lantern.app` before the first Mac run. PyInstaller apps are sometimes flagged by antivirus heuristics as false positives. The build is reproducible from this repo's GitHub Actions workflow, and the release lists SHA-256 checksums.
 - **USB 2 drives are slow**: the AI model loads in a minute or more, and first searches in big books are slow. Use USB 3 and a fast drive.
 - **AI speed**: a typical Ask takes about 20 to 90 seconds on a modern laptop CPU. Under 6.5 GB of RAM, Lantern uses Gemma 3 1B instead of Gemma 4 E4B. Between 6.5 and 8 GB, Gemma 4 E4B may be slow.
 - **One user**: the site is only reachable from the computer it runs on. That's on purpose: there is no hotspot, no login and no remote admin as on the Pi.
@@ -172,7 +177,7 @@ Lantern Portable works fully offline. If you want, open **Settings** (on the hom
 ## Development
 
 - `python scripts/sync_from_lantern.py ../Lantern` refreshes `upstream/` from a Lantern checkout. See [docs/SYNC.md](docs/SYNC.md).
-- To run from source on Windows or Linux: `pip install -r requirements.txt`, put runtimes under `runtime/` (`python tools/fetch_runtimes.py --dest .` on Windows), then run `python launcher/lantern.py`.
-- For a smoke test, run `python tools/smoke_test.py --home <drive folder> [--exe <drive folder>\Lantern.exe] [--expect-ai] [--expect-routes] [--online]`.
-- Unit tests: `python -m pytest -q tests` (topic shelves, quick-reference cards, embedding fallback, the three RAM model tiers, first-run setup, Chat uploads).
-- CI: [build.yml](.github/workflows/build.yml) builds on `windows-latest`. It downloads pinned runtimes and checks their sha256, builds Lantern.exe, zips the drive folder, then unzips it fresh and runs the smoke test with a tiny test ZIM, a tiny GGUF model and an Andorra routing graph built with `build-routes.cmd`. Version tags (`v*`) and manual runs also download `lantern-core-library-2026-12.zip`, check its SHA-256, and extract the 12 packs into `data\zims` inside the zip. Pull-request builds skip that download. Version tags (`v*`) publish the zip as a release.
+- To run from source on Windows, macOS or Linux: `pip install -r requirements.txt`, put runtimes under `runtime/` (`python tools/fetch_runtimes.py --dest .` on Windows or Apple Silicon), then run `python launcher/lantern.py`.
+- For a smoke test, run `python tools/smoke_test.py --home <drive folder> [--exe <drive folder>\Lantern.exe] [--expect-ai] [--expect-routes] [--online]`. On a Mac the executable is `Lantern.app/Contents/MacOS/Lantern`.
+- Unit tests: `python -m pytest -q tests` (topic shelves, quick-reference cards, embedding fallback, the three RAM model tiers, first-run setup, Chat uploads, macOS path and runtime lookup).
+- CI: [build.yml](.github/workflows/build.yml) builds on `windows-latest` and `macos-15` (Apple Silicon). Each job downloads pinned runtimes and checks their sha256, builds Lantern.exe or Lantern.app, zips the drive folder, then unpacks it fresh and runs the smoke test with a tiny test ZIM, a tiny GGUF model and an Andorra routing graph. Version tags (`v*`) and manual runs also download `lantern-core-library-2026-12.zip`, check its SHA-256, and extract the 12 packs into `data\zims` inside the zip. Pull-request builds skip that download. Version tags (`v*`) publish both zips as a release.

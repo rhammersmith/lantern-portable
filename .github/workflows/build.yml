@@ -1,4 +1,4 @@
-name: Build Windows app
+name: Build Windows and macOS apps
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # publish the release zip on version tags
+  contents: write   # publish the release zips on version tags
 
 jobs:
   windows:
@@ -39,7 +39,7 @@ jobs:
         run: pyinstaller launcher/lantern.spec --distpath dist --workpath build/pyi --noconfirm
 
       - name: Add runtimes (kiwix-tools, llama.cpp CPU + Vulkan, Temurin JRE, GraphHopper), checksums verified
-        run: python tools/fetch_runtimes.py --dest dist/Lantern --test-assets test-assets
+        run: python tools/fetch_runtimes.py --dest dist/Lantern --platform win64 --test-assets test-assets
 
       - name: Assemble the drive folder
         shell: pwsh
@@ -106,10 +106,149 @@ jobs:
             SHA256SUMS.txt
           compression-level: 0
 
+  macos:
+    runs-on: macos-15   # Apple Silicon. GitHub retired macos-14 on 2026-11-02.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt -r requirements-build.txt pytest
+
+      - name: Unit tests
+        run: python -m pytest -q tests
+
+      - name: Cache pinned runtimes
+        uses: actions/cache@v4
+        with:
+          path: .runtime-cache
+          key: runtimes-macos-arm64-${{ hashFiles('runtimes.json') }}
+
+      - name: Build Lantern.app (PyInstaller)
+        run: pyinstaller launcher/lantern.spec --distpath dist/pyi --workpath build/pyi --noconfirm
+
+      - name: Assemble the drive folder
+        run: |
+          mkdir -p dist/Lantern
+          mv dist/pyi/Lantern.app dist/Lantern/
+          cp tools/build-routes.command dist/Lantern/
+          chmod +x dist/Lantern/build-routes.command
+          cp docs/QUICKSTART.txt dist/Lantern/README.txt
+          python -c "import portable; print(portable.__version__)" > /tmp/lantern-version
+          echo "VERSION=$(cat /tmp/lantern-version)" >> "$GITHUB_ENV"
+          ls -la dist/Lantern
+          du -sh dist/Lantern
+
+      - name: Add runtimes (kiwix-tools, llama.cpp Metal, Temurin JRE, GraphHopper), checksums verified
+        run: python tools/fetch_runtimes.py --dest dist/Lantern --platform macos-arm64 --test-assets test-assets
+
+      - name: Cache the core library zip
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        uses: actions/cache@v4
+        with:
+          path: .library-cache
+          key: core-library-${{ hashFiles('lantern_core_library.json') }}
+
+      - name: Bundle the core library into data/zims
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: python tools/bundle_core_library.py --dest dist/Lantern --cache .library-cache
+
+      - name: Ad-hoc sign Lantern.app and the macOS helper binaries
+        run: |
+          codesign --deep --force --sign - dist/Lantern/Lantern.app
+          python - <<'PY'
+          import os, subprocess
+          root = "dist/Lantern/runtime/macos-arm64"
+          for dirpath, _, files in os.walk(root):
+              for name in files:
+                  path = os.path.join(dirpath, name)
+                  if os.path.islink(path) or not os.path.isfile(path):
+                      continue
+                  kind = subprocess.check_output(["file", "-b", path], text=True)
+                  if "Mach-O" in kind:
+                      subprocess.check_call(["codesign", "--force", "--sign", "-", path])
+          PY
+          codesign --verify --deep --strict dist/Lantern/Lantern.app || codesign --verify --deep dist/Lantern/Lantern.app
+
+      - name: Zip
+        run: |
+          ditto -c -k --keepParent dist/Lantern "Lantern-Portable-${VERSION}-macos-arm64.zip"
+          shasum -a 256 "Lantern-Portable-${VERSION}-macos-arm64.zip" | awk '{print tolower($1) "  " $2}' > SHA256SUMS-macos-arm64.txt
+          ls -l "Lantern-Portable-${VERSION}-macos-arm64.zip"
+
+      - name: Smoke test the zip (unpacked fresh, as a user would)
+        run: |
+          rm -rf /tmp/smoke
+          mkdir -p /tmp/smoke
+          ditto -x -k "Lantern-Portable-${VERSION}-macos-arm64.zip" /tmp/smoke
+          L=/tmp/smoke/Lantern
+          mkdir -p "$L/data/zims" "$L/data/models"
+          cp test-assets/data/zims/small.zim "$L/data/zims/"
+          cp test-assets/data/models/stories260K.gguf "$L/data/models/"
+          printf '%s\n' '{"model": "models/stories260K.gguf", "mmproj": "", "draft": "", "open_browser": false}' > "$L/data/settings.json"
+          xattr -cr "$L/Lantern.app" || true
+          chmod +x "$L/build-routes.command" "$L/Lantern.app/Contents/MacOS/Lantern"
+          "$L/build-routes.command" "$PWD/test-assets/test/andorra.osm.pbf" andorra 1g
+          python tools/smoke_test.py --home "$L" --exe "$L/Lantern.app/Contents/MacOS/Lantern" --expect-ai --expect-routes --online
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs-macos
+          path: |
+            /tmp/smoke/Lantern/logs
+            /tmp/smoke/Lantern/data/settings.json
+          if-no-files-found: ignore
+
+      - name: Upload the app zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lantern-Portable-${{ env.VERSION }}-macos-arm64
+          path: |
+            Lantern-Portable-${{ env.VERSION }}-macos-arm64.zip
+            SHA256SUMS-macos-arm64.txt
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        run: echo "VERSION=$(python -c 'import portable; print(portable.__version__)')" >> "$GITHUB_ENV"
+
+      - name: Download Windows zip
+        uses: actions/download-artifact@v4
+        with:
+          name: Lantern-Portable-${{ env.VERSION }}-win64
+
+      - name: Download macOS zip
+        uses: actions/download-artifact@v4
+        with:
+          name: Lantern-Portable-${{ env.VERSION }}-macos-arm64
+
+      - name: Combine checksums
+        run: |
+          cat SHA256SUMS.txt SHA256SUMS-macos-arm64.txt > SHA256SUMS-release.txt
+          mv SHA256SUMS-release.txt SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Publish release (version tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          gh release create "$env:GITHUB_REF_NAME" "Lantern-Portable-$env:VERSION-win64.zip" SHA256SUMS.txt --title "Lantern Portable $env:GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" \
+            "Lantern-Portable-$VERSION-win64.zip" \
+            "Lantern-Portable-$VERSION-macos-arm64.zip" \
+            SHA256SUMS.txt \
+            --title "Lantern Portable $GITHUB_REF_NAME" \
+            --notes-file docs/RELEASE_NOTES.md

@@ -1,18 +1,27 @@
 LANTERN PORTABLE - quick start
 ==============================
 
-1. Keep this folder on an exFAT (or NTFS) drive. FAT32 can't hold files over 4 GB.
-2. Double-click Lantern.exe. If Windows says "Windows protected your PC", click
-   "More info" then "Run anyway" (the app isn't code-signed).
+1. Keep this folder on an exFAT drive. FAT32 can't hold files over 4 GB.
+   NTFS also works on Windows. APFS or exFAT works on a Mac.
+2. Windows: double-click Lantern.exe. If Windows says "Windows protected your PC",
+   click "More info" then "Run anyway" (the app isn't code-signed).
+   Mac (Apple Silicon beta): open Terminal in this folder and run
+     xattr -cr Lantern.app
+   then double-click Lantern.app. The first macOS build is ad-hoc signed, so
+   Gatekeeper blocks a download until the quarantine flag is cleared.
 3. Your browser opens Lantern. The release zip already includes the core library
-   (12 books in data\zims), so Library works immediately. It does not ask you to
-   download those books again. The home page offers an AI model for this PC
+   (12 books in data/zims), so Library works immediately. It does not ask you to
+   download those books again. The home page offers an AI model for this computer
    (Gemma 3 1B under 6.5 GB of RAM, Gemma 4 E4B otherwise) when that file is
    not installed. Skip / I'm offline if you will copy the model yourself.
    Downloads can re-check the 12 packs and also has optional books, the routes
    pack, and the address pack. Chat is the multi-turn page; Ask is the one that
    cites the library.
-4. Quit from the Lantern icon in the taskbar tray (bottom right).
+4. Quit from the Lantern icon: Windows tray (bottom right) or Mac menu bar.
+
+Lantern.exe and Lantern.app can sit in the same folder and share data/.
+Windows helpers stay in runtime\kiwix, runtime\llama and runtime\jre.
+Mac helpers live in runtime/macos-arm64/. The GraphHopper jar is shared.
 
 Everything stays in this folder: data\ holds your books, models, maps and
 Preparedness Coach inventory; logs\ has the log files.
