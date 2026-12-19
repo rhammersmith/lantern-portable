@@ -68,20 +68,30 @@ function fmtQueue(s) {
   if (s.est_wait_secs > 0) msg += ", " + fmtEst(s.est_wait_secs);
   return msg;
 }
+let queuePollSeq = 0;
+let queueHoldReady = false;
 function startQueuePoll(id) {
   const el = document.getElementById(id);
   async function poll() {
+    const seq = ++queuePollSeq;
     try {
       const s = await (await fetch("/api/queue")).json();
-      if (el) el.textContent = fmtQueue(s);
+      if (seq !== queuePollSeq) return;
+      if (!el) return;
+      if (queueHoldReady) { el.textContent = "Ready"; return; }
+      el.textContent = fmtQueue(s);
     } catch (e) {
       if (el && el.textContent === "") el.textContent = "Ready";
     }
   }
   poll();
   setInterval(poll, 3000);
+  return {
+    markBusy() { queueHoldReady = false; },
+    markIdle() { queueHoldReady = true; if (el) el.textContent = "Ready"; poll().finally(() => { queueHoldReady = false; }); }
+  };
 }
-startQueuePoll("qstatus");
+const queueUi = startQueuePoll("qstatus");
 // Optional Grok online mode: only shown when the box has a Grok API key and allows it.
 (async () => {
   try {
@@ -148,12 +158,18 @@ function render(md) {
   return html;
 }
 function srcLabel(s) { return `${esc(s.title)}${s.page ? ' (p. ' + s.page + ')' : ''}`; }
+function srcLink(s) {
+  const label = srcLabel(s);
+  const href = String(s.link || '');
+  if (!href || href === '/ask.html' || href === '/ask') return `<span>${label}</span>`;
+  return `<a href="${esc(href)}" target="_blank">${label}</a>`;
+}
 
 $('f').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim();
   if (!q && !file) { $('q').focus(); return; }
-  $('go').disabled = true; $('out').classList.remove('hidden');
+  queueUi.markBusy(); $('go').disabled = true; $('out').classList.remove('hidden');
   $('answer').innerHTML = ''; $('sources').classList.add('hidden'); $('srclist').innerHTML = ''; $('morelist').innerHTML = '';
   $('state').innerHTML = '<span class="spinner"></span>Sending…';
   let workStarted = 0, workTick = null;
@@ -193,8 +209,8 @@ $('f').onsubmit = async e => {
         else if (ev.type === 'thinking') showWork('Thinking carefully… this can take a few minutes');
         else if (ev.type === 'sources') {
           $('sources').classList.remove('hidden');
-          $('srclist').innerHTML = ev.sources.map(s => `<li id="src-${s.n}"><a href="${s.link}" target="_blank">${srcLabel(s)}</a><div class="book">${esc(s.book)}</div></li>`).join('') || '<li class="muted">No matching pages found.</li>';
-          $('morelist').innerHTML = ev.more.map(s => `<li><a href="${s.link}" target="_blank">${srcLabel(s)}</a> <span class="muted">· ${esc(s.book)}</span></li>`).join('');
+          $('srclist').innerHTML = ev.sources.map(s => `<li id="src-${s.n}">${srcLink(s)}<div class="book">${esc(s.book)}</div></li>`).join('') || '<li class="muted">No matching pages found.</li>';
+          $('morelist').innerHTML = ev.more.map(s => `<li>${srcLink(s)} <span class="muted">· ${esc(s.book)}</span></li>`).join('');
           $('moredet').classList.toggle('hidden', !ev.more.length);
         }
         else if (ev.type === 'token') { if (!text) showWork('Writing the answer…'); text += ev.text; $('answer').innerHTML = render(text); }
@@ -208,6 +224,7 @@ $('f').onsubmit = async e => {
   } catch (err) { stopTick(); $('state').textContent = err.message || 'Something went wrong. Please try again.'; }
   stopTick();
   $('go').disabled = false;
+  queueUi.markIdle();
 };
 </script>
 </body>

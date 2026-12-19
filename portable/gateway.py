@@ -466,6 +466,17 @@ class Gateway:
         if path in REDIRECTS:
             resp = RedirectResponse(REDIRECTS[path], status_code=301)
             return await resp(scope, receive, send)
+        if path.startswith("/california/") and path.endswith(".pdf"):
+            resp = RedirectResponse("/california/", status_code=301)
+            return await resp(scope, receive, send)
+        if path in ("/technical", "/technical/"):
+            resp = RedirectResponse("/library/", status_code=301)
+            return await resp(scope, receive, send)
+        if path in ("/books", "/books/", "/books/index.json") or path.startswith("/books/"):
+            resp = RedirectResponse("/guides/books.html", status_code=301)
+            return await resp(scope, receive, send)
+        if path.startswith("/quick-reference/"):
+            return await self._quick_reference(scope, receive, send)
         rel = path.lstrip("/")
         roots = [paths.PORTABLE_WEB, os.path.join(paths.UPSTREAM, "web")]
         for root in roots:
@@ -480,6 +491,15 @@ class Gateway:
                     return await resp(scope, receive, send)
         return await self._plain(send, 404, NOT_FOUND, "text/html; charset=utf-8")
 
+    async def _quick_reference(self, scope, receive, send):
+        name = os.path.basename(scope["path"])
+        root = os.path.realpath(os.path.join(paths.UPSTREAM, "content", "quick-reference"))
+        p = os.path.realpath(os.path.join(root, name))
+        if (p == root or p.startswith(root + os.sep)) and os.path.isfile(p) and name.endswith(".html"):
+            resp = FileResponse(p, headers={"Cache-Control": "no-cache"})
+            return await resp(scope, receive, send)
+        return await self._plain(send, 404, NOT_FOUND, "text/html; charset=utf-8")
+
 
 def _upstream():
     try:
@@ -490,7 +510,7 @@ def _upstream():
 
 REDIRECTS = {"/map.html": "/routes.html", "/places": "/supplies/", "/places/": "/supplies/", "/prep": "/prep/",
              "/admin": "/status.html", "/admin/": "/status.html", "/help.html": "/about.html"}
-BLANK_STYLE = {"version": 8, "name": "blank", "sources": {}, "glyphs": "",
+BLANK_STYLE = {"version": 8, "name": "blank", "sources": {},
                "layers": [{"id": "bg", "type": "background", "paint": {"background-color": "#e8eef2"}}]}
 NO_LIBRARY = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Library · Lantern</title><link rel="stylesheet" href="/style.css"></head><body><main class="wrap" style="max-width:640px;margin:2rem auto;padding:0 1rem">

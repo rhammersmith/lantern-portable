@@ -20,6 +20,7 @@ What the sync does:
 - It applies small **exact-match edits** that turn the Pi's hard-coded paths and ports (for example `/srv/prepper/library.xml` and `127.0.0.1:8099`) into environment variables with the old values as defaults. If an upstream change makes an edit match zero times or more than once, the sync stops with an error, so nothing breaks silently.
 - It keeps only OpenStreetMap entries in the Places data (`web/supplies/supplies.json`) and adds the ODbL attribution.
 - It rewrites links to the Pi-only map page so they go to Routes.
+- It rewrites Pi-only `/california/*.pdf`, `/technical/`, and `/books/` links to local guides, the library, or the rewritten California page, and drops the hotspot address and tailnet microphone note.
 - It records the upstream commit in `upstream/UPSTREAM.json`. The Status page shows it.
 
 At run time the gateway (`portable/gateway.py`) loads the upstream apps, then points their module-level

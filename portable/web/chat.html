@@ -17,6 +17,8 @@
   .msg .who { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
   .msg p { margin: 0 0 8px; } .msg p:last-child { margin-bottom: 0; }
   .msg ul, .msg ol { margin: 0 0 8px; padding-left: 22px; }
+  .msg hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+  .msg h1, .msg h2, .msg h3 { font-size: 1.05em; margin: 8px 0 4px; }
   .msg code { font: 14.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--chip); border-radius: 5px; padding: 1px 5px; }
   .code { margin: 8px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .code .bar { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; background: var(--chip); font-size: 13px; color: var(--muted); }
@@ -126,13 +128,20 @@ function renderText(md) {
   let html = '', list = null;
   for (const raw of md.split('\n')) {
     const l = raw.trim(); let m;
+    if (/^([-*_])\1{2,}$/.test(l)) {
+      if (list) { html += `</${list}>`; list = null; }
+      html += '<hr>';
+      continue;
+    }
     if ((m = l.match(/^[-*•]\s+(.*)/)) || (m = l.match(/^\d+[.)]\s+(.*)/))) {
       const tag = /^\d/.test(l) ? 'ol' : 'ul';
       if (list !== tag) { if (list) html += `</${list}>`; html += `<${tag}>`; list = tag; }
       html += `<li>${inline(esc(m[1]))}</li>`;
     } else {
       if (list) { html += `</${list}>`; list = null; }
-      if (l) html += /^#+\s/.test(l) ? `<p><b>${inline(esc(l.replace(/^#+\s*/, '')))}</b></p>` : `<p>${inline(esc(l))}</p>`;
+      if (!l) continue;
+      if ((m = l.match(/^(#{1,3})\s+(.*)/))) html += `<h${m[1].length}>${inline(esc(m[2]))}</h${m[1].length}>`;
+      else html += `<p>${inline(esc(l))}</p>`;
     }
   }
   if (list) html += `</${list}>`;
@@ -182,7 +191,7 @@ function msgHtml(m, streaming) {
   if (m.role === 'user') return `<div class="msg user">${m.files && m.files.length ? `<div class="files">${fileChips(m.files)}</div>` : ''}${renderText(m.content || '')}</div>`;
   let meta = '';
   if (m.steps && m.steps.length) meta += `<details class="steps"><summary>Research: ${m.steps.length} steps</summary>${m.steps.map(s => `<div>${esc(s)}</div>`).join('')}</details>`;
-  if (m.sources && m.sources.length) meta += `<div class="srcs">Sources: ${m.sources.map(s => `<a href="${s.link}" target="_blank">[${s.n}] ${esc(s.title)}</a>`).join('')}</div>`;
+  if (m.sources && m.sources.length) meta += `<div class="srcs">Sources: ${m.sources.map(s => `<a href="${esc(s.link || '')}" target="_blank">[${s.n}] ${esc(s.title)}</a>`).join('')}</div>`;
   if (m.state) meta += `<div class="meta">${m.state}</div>`;
   else if (m.secs != null) meta += `<div class="meta">${m.engine ? esc(m.engine) + ' · ' : ''}${m.secs} s${m.cut ? ' · stopped at the length limit; say “continue” for more' : ''}${m.trimmed ? ' · older messages were left out to fit' : ''}</div>`;
   return `<div class="msg bot"><div class="who">Lantern</div><div class="body">${render(m.content || '', streaming)}</div>${meta}</div>`;

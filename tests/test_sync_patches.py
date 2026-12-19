@@ -65,3 +65,44 @@ def _lantern_body(r):
     assert "def _article_url(" in patched
     assert "urlopen(_article_url(link), timeout=4)" in patched
     assert mod.portable_patches("ask/retrieve.py", patched) == patched
+
+
+def test_portable_upstream_rewrites_dead_pdf_and_citation_links():
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import portable_upstream as pu
+
+    html = pu.patch_html(
+        "web/guides/index.html",
+        '<a href="/california/cdc-make-water-safe-during-emergency.pdf">CDC</a>'
+        '<a href="/technical/">Technical manuals and official load data</a>'
+        "<h2>Already on this box</h2>\n<ul>\n  <li>old</li>\n</ul>",
+    )
+    assert "/california/" not in html or ".pdf" not in html
+    assert 'href="/guides/water.html"' in html
+    assert 'href="/library/"' in html
+    twice = pu.patch_html("web/guides/index.html", html)
+    assert twice == html
+
+    ask = pu.patch_ask_app(
+        'return {"title":"CDC/EPA emergency water disinfection (bleach)","book":"Quick reference","link":"/ask.html","page":None,"excerpt":BLEACH_CARD}\n'
+        "    busy = _lock.locked()\n    kind = _job_kind if busy else None\n"
+    )
+    assert "/guides/water.html" in ask
+    assert "/ask.html" not in ask
+    assert "_job_kind is not None" in ask
+    assert pu.patch_ask_app(ask) == ask
+
+
+def test_apply_tree_is_idempotent_on_the_vendored_upstream():
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import portable_upstream as pu
+
+    before = {}
+    web = ROOT / "upstream" / "web"
+    for path in list(web.rglob("*.html")) + [ROOT / "upstream" / "ask" / "app.py"]:
+        before[path] = path.read_text(encoding="utf-8")
+    pu.apply_tree(ROOT / "upstream")
+    for path, text in before.items():
+        assert path.read_text(encoding="utf-8") == text, path

@@ -140,7 +140,7 @@ def _queue_finish(kind, seconds):
         _job_started = None
 
 def _queue_snapshot():
-    busy = _lock.locked()
+    busy = _job_kind is not None
     kind = _job_kind if busy else None
     running = int(time.time() - _job_started) if busy and _job_started else 0
     est = 0
@@ -496,13 +496,13 @@ FOODKEEP_CARD=("Shelf life of rice and dry staples. Source: USDA FSIS FoodKeeper
 "whole-grain oats 4 months; barley, rye, spelt and farro 6 months; powdered milk 3 to 5 years in cool, dark storage (it may spoil in as little as 3 months in hot temperatures; 3 months after opening); honey 2 years. "
 "These are USDA guidelines, not a guarantee: when unsure how food was stored, or if it smells or looks wrong, throw it out.")
 def _card_source(title,card,page):
-    return {"title":title,"book":"Quick reference","link":"/library/content/armypubs_en_all_2024-12/armypubs.army.mil/epubs/DR_pubs/DR_a/ARN14135-TC_4-02.1-002-WEB-3.pdf#page="+str(page),"page":None,"excerpt":card}
+    return {"title":title,"book":"Quick reference","link":"/guides/wounds.html","page":None,"excerpt":card}
 def _is_local_q(q):
     ql=q.lower()
     if LOCAL_Q.search(ql): return True
     return bool(NEAREST_Q.search(ql) and any(k in ql for k in CATEGORIES) and not NO_FACILITY_Q.search(ql))
 def _bleach_source():
-    return {"title":"CDC/EPA emergency water disinfection (bleach)","book":"Quick reference","link":"/ask.html","page":None,"excerpt":BLEACH_CARD}
+    return {"title":"CDC/EPA emergency water disinfection (bleach)","book":"Quick reference","link":"/guides/water.html","page":None,"excerpt":BLEACH_CARD}
 def _ask_local_context(question):
     if not _is_local_q(question): return None
     lat,lon=ASK_HOME
@@ -554,14 +554,14 @@ def _leading_sources(question):
     if BLEED_Q.search(question): lead.append(_card_source("Severe bleeding: pressure, packing, tourniquet (TC 4-02.1)",BLEED_CARD,36))
     if BURN_Q.search(question) and not re.search(r"(?i)\b(burn (ban|permit|pile|barrel)|calorie|burner|cd|dvd|heartburn|sunburn)\b",question):
         lead.append(_card_source("Burn first aid (TC 4-02.1 and Red Cross)",BURN_CARD,37))
-    for rx,title,card,link in ((TSUNAMI_Q,'Tsunami: what to do (California Geological Survey)',TSUNAMI_CARD,'/california/tsunami-how-to-survive-cgs.pdf'),
+    for rx,title,card,link in ((TSUNAMI_Q,'Tsunami: what to do (California Geological Survey)',TSUNAMI_CARD,'/california/'),
                                (CO_Q,'Carbon monoxide: signs and what to do (Ready.gov, CDC)',CO_CARD,'/guides/power.html'),
                                (FOOD_Q,'Food safety after a power outage (Ready.gov, USDA)',FOOD_CARD,'/guides/power.html'),
-                               (POISON_OAK_Q,'Poison oak (UC IPM Pest Notes)',POISON_OAK_CARD,'/california/poison-oak-uc-ipm.pdf'),
+                               (POISON_OAK_Q,'Poison oak (UC IPM Pest Notes)',POISON_OAK_CARD,'/california/'),
                                (BOWLINE_Q,'How to tie a bowline',BOWLINE_CARD,'/library/'),
                                (GAS_Q,'Storing gasoline and diesel',GAS_CARD,'/guides/power.html'),
-                               (ALLERGY_Q,'Severe allergic reaction (anaphylaxis): epinephrine and 911 (NIAID / NIH)',ALLERGY_CARD,'/books/lantern-ref-anaphylaxis.pdf'),
-                               (FOODKEEP_Q,'Shelf life of rice and dry staples (USDA FoodKeeper)',FOODKEEP_CARD,'/books/lantern-ref-dry-food-storage.pdf')):
+                               (ALLERGY_Q,'Severe allergic reaction (anaphylaxis): epinephrine and 911 (NIAID / NIH)',ALLERGY_CARD,'/quick-reference/lantern-ref-anaphylaxis.html'),
+                               (FOODKEEP_Q,'Shelf life of rice and dry staples (USDA FoodKeeper)',FOODKEEP_CARD,'/quick-reference/lantern-ref-dry-food-storage.html')):
         if rx.search(question): lead.append({'title':title,'book':'Quick reference','link':link,'page':None,'excerpt':card,**({'exclusive':True} if rx is BOWLINE_Q else {})})
     loc=_ask_local_context(question)
     if loc: lead.append(loc)
